@@ -1,0 +1,25 @@
+Checking dependencies...
+🎬 ani-cli Trending now
+type to filter · /action = genre · ⏎ wat
+ch
+
+  ╭──────────────────────────────────╮
+  │      ↑↓ move · ⏎ watch · /gen··  │
+  │  ❯ Search anime: action   34/50  │
+  │  ──────────────────────────────  │
+  │  ▶   ··6) ★88 · Action, Fantasy│ │
+  │  ▌   ·· ep · Action, Adventur··│ │
+  │  ▌   ··★87 · Action, Adventur··│ │
+  │  ▌   ·· ep · Action, Drama, S··│ │
+  │  ▌   ··★71 · Action, Comedy, ··│ │
+  │  ▌   ·· ep · Action, Adventur··│ │
+  │  ▌   ·· ep · Action, Drama, S··  │
+  │  ▌   ·· ep · Action, Adventur··  │
+  │  ▌   ·· ep · Action, Drama, F··  │
+  │  ▌   ·· 25 ep · Action, Fantasy  │
+  │  ▌   ·· ep · Action, Adventur··  │
+  │  ▌   ·· ep · Action, Drama, S··  │
+  │  ▌   ·· ep · Action, Adventur··  │
+  │  ▌   ·· ep · Action, Adventur··  │
+  │  ▌   ·· ep · Action, Adventur··  │
+  ╰──────────────────────────────────╯

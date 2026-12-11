@@ -1,0 +1,14 @@
+Checking dependencies...
+🎬 ani-cli Trending now
+
+  ╭──────────────────────────────────────────────────────────────────────────╮
+  │      ↑/↓ navigate · ⏎ select · type to filter · esc quit                 │
+  │  ❯ Playing episode 1 of The Laid-Off Cheat-Granting Mage Enjoys a Se··   │
+  │  ──────────────────────────────────────────────────────────────────────  │
+  │  ▶   next                                                                │
+  │  ▌   replay                                                              │
+  │  ▌   previous                                                            │
+  │  ▌   select                                                              │
+  │  ▌   change_quality                                                      │
+  │  ▌   quit                                                                │
+  ╰──────────────────────────────────────────────────────────────────────────╯

@@ -1,0 +1,19 @@
+Checking dependencies...
+🎬 ani-cli Trending now
+type to filter · /action = genre browse · ⏎ on a title to watch
+🎬 ani-cli Trending now
+type to filter · /action = genre browse · ⏎ on a title to watch
+🎬 ani-cli Genre: Action
+miruro links fetched
+[gestures] ani-cli-x11 touch gestures: tap=pause, double-tap L/R=-/+10s, centre=
+fullscreen
+● Video  --vid=1  (h264 [High] 1920x1080 25 fps)
+● Audio  --aid=1  (aac [LC] 2ch 44100 Hz)
+● Subs   --sid=1  '4caa1f73090e032de0fd01d6a222e50fed9f0781fb71252de45c73f59d661
+6877.jpeg' (webvtt) [external]
+[vo/x11] Warning: this legacy VO has bad performance. Consider fixing your graph
+ics drivers, or not forcing the x11 VO.
+AO: [aaudio] 44100Hz stereo 2ch float
+VO: [x11] 1920x1080 yuv420p
+Audio device underrun detected.
+AV: 00:00:16 / 00:25:54 (1%) A-V: -0.000 Dropped: 1 Cache: 102s/23MB

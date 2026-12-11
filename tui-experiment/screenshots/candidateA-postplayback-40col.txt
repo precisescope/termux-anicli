@@ -1,0 +1,12 @@
+
+  ╭──────────────────────────────────╮
+  │      ↑/↓ navigate · ⏎ select ··  │
+  │  ❯ Playing episode 3 of Frie··   │
+  │  ──────────────────────────────  │
+  │  ▶   next                        │
+  │  ▌   replay                      │
+  │  ▌   previous                    │
+  │  ▌   select                      │
+  │  ▌   change_quality              │
+  │  ▌   quit                        │
+  ╰──────────────────────────────────╯

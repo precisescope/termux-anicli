@@ -1,0 +1,12 @@
+
+   Playing episode 3 of Frieren: Bey··
+  │      ↑/↓ navigate · ⏎ select ··  │
+  │  ❯                          6/6  │
+  │  ──────────────────────────────  │
+  │  ▶   next                        │
+  │  ▌   replay                      │
+  │  ▌   previous                    │
+  │  ▌   select                      │
+  │  ▌   change_quality              │
+  │  ▌   quit                        │
+  ╰──────────────────────────────────╯

@@ -1,0 +1,25 @@
+Checking dependencies...
+🎬 ani-cli Trending now
+type to filter · /action = genre browse · ⏎ on a title to watch
+🎬 ani-cli Trending now
+type to filter · /action = genre browse · ⏎ on a title to watch
+🎬 ani-cli Genre: Action
+type to filter · /action = genre browse · ⏎ on a title to watch
+
+  ╭──────────────────────────────────────────────────────────────────────────╮
+  │      ↑/↓ navigate · tab multi-select · ⏎ select · esc quit               │
+  │  ❯ Select episode:                                            25/25 (0)  │
+  │  ──────────────────────────────────────────────────────────────────────  │
+  │  ▶   1                                                                 │ │
+  │  ▌   2                                                                 │ │
+  │  ▌   3                                                                 │ │
+  │  ▌   4                                                                 │ │
+  │  ▌   5                                                                 │ │
+  │  ▌   6                                                                   │
+  │  ▌   7                                                                   │
+  │  ▌   8                                                                   │
+  │  ▌   9                                                                   │
+  │  ▌   10                                                                  │
+  │  ▌   11                                                                  │
+  │  ▌   12                                                                  │
+  ╰──────────────────────────────────────────────────────────────────────────╯

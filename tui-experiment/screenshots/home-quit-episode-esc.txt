@@ -1,0 +1,18 @@
+Checking dependencies...
+🎬 ani-cli Trending now
+type to filter · /action = genre browse · ⏎ on a title to watch
+🎬 ani-cli Trending now
+type to filter · /action = genre browse · ⏎ on a title to watch
+🎬 ani-cli Genre: Action
+
+  ╭──────────────────────────────────────────────────────────────────────────╮
+  │      ↑/↓ navigate · ⏎ select · type to filter · esc quit                 │
+  │  ❯ Playing episode 1 of Shangri-La Frontier...                      6/6  │
+  │  ──────────────────────────────────────────────────────────────────────  │
+  │  ▶   next                                                                │
+  │  ▌   replay                                                              │
+  │  ▌   previous                                                            │
+  │  ▌   select                                                              │
+  │  ▌   change_quality                                                      │
+  │  ▌   quit                                                                │
+  ╰──────────────────────────────────────────────────────────────────────────╯

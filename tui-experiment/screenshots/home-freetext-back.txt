@@ -1,0 +1,22 @@
+Checking dependencies...
+🎬 ani-cli Trending now
+type to filter · /action = genre browse · ⏎ on a title to watch
+🎬 ani-cli Results for: cowboy bebop
+type to filter · /action = genre browse · ⏎ on a title to watch
+🎬 ani-cli Results for: cowboy bebop
+type to filter · /action = genre browse · ⏎ on a title to watch
+
+  ╭──────────────────────────────────────────────────────────────────────────╮
+  │      ↑/↓ navigate · ⏎ watch · /<genre> browse · esc quit                 │
+  │  ❯ Search anime:                                                    9/9  │
+  │  ──────────────────────────────────────────────────────────────────────  │
+  │  ▶   1 Cowboy Bebop                                                      │
+  │  ▌   2 Cowboy Bebop: The Movie - Knockin' on Heaven's Door               │
+  │  ▌   3 Cowboy Bebop: Yoseatsume Blues                                    │
+  │  ▌   4 Ein's Summer Vacation                                             │
+  │  ▌   5 Chibikko Cowboy                                                   │
+  │  ▌   6 Waga Na wa Cowboy                                                 │
+  │  ▌   7 Future Boy Conan                                                  │
+  │  ▌   8 Future Boy Conan Movie                                            │
+  │  ▌   9 Future Boy Conan 2: Taiga Adventure                               │
+  ╰──────────────────────────────────────────────────────────────────────────╯

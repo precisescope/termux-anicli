@@ -1,0 +1,21 @@
+Checking dependencies...
+🎬 ani-cli Trending now
+miruro links fetched
+[gestures] ani-cli-x11 touch gestures: tap=pause, double-tap L/R=-/+10s, centre=
+fullscreen
+● Video  --vid=1  (h264 [High] 1920x1080 23.976 fps)
+● Audio  --aid=1  'AU5DK4qH3j-l87Iu-_cF1koyg_-m3aD2P5cEeUWELp-oRdC_hzLLsOBVZTWUc
+_x2ZvxX2NK1jzMb7HYPCwpTLSANIqw4Z0_rTJT_ddr_4LbIF3SGwk-oujdWqt77ZMGsDheGOHMiQQTrY
+VdY07cGdR47racKfq-shlm9FuBzPNZ6yaW-mVU3IvMOHb4gfZrRaAvSHK_fAuqshj1H1VBWf7jJJjCEa
+wesylYGIPRSQTsmhberRR4kuMmo4VLd2C6VILEIL6Ac6EPFQG0WrEw_cDioP3o0VIsXTID07HD6eRL9o
+YK2Pi2bcNQbvRKS0UPSK5NadJjret1VKA.m3u8' (aac [LC] 2ch 48000 Hz) [external]
+● Subs   --sid=1  '3ae1b1961859d4d7bc1973835add38d1fe666bd4f0030fb34b078d61742e6
+e11c.jpeg' (ass) [external]
+[vo/x11] Warning: this legacy VO has bad performance. Consider fixing your graph
+ics drivers, or not forcing the x11 VO.
+VO: [x11] 1920x1080 yuv420p
+AO: [aaudio] 48000Hz stereo 2ch float
+[sub/ass] fontselect: Using default font family: (Gandhi Sans, 700, 0) -> /data/
+data/com.termux/files/usr/share/fonts/TTF/DejaVuSans-Bold.ttf, 0, DejaVuSans-Bol
+d
+AV: 00:00:14 / 00:23:39 (1%) A-V:  0.000 Cache: 32s/7MB

@@ -61,7 +61,7 @@ Usage
 
 exactly like desktop ani-cli:
 ```
-ani-cli                  # search prompt, pick anime + episode in fzf
+ani-cli                  # TUI home: search box on top, trending series list below
 ani-cli frieren          # search directly
 ani-cli -c               # continue from history
 ani-cli --dub one piece
@@ -69,6 +69,8 @@ ani-cli -q 720p frieren
 ani-cli -e 5-6 frieren
 ```
 after an episode ends you're back in termux with upstream's next / replay / previous / select / change_quality / quit menu. childhood is returning.
+
+the TUI home (plain `ani-cli`, interactive terminal only): a banner with the current list on top, the `Search anime:` prompt in a boxed fzf menu, and trending series below it — each row shows year, score, episode count and genres, so typing a title *or a genre word* (e.g. `action`) filters the list live. Enter on a title opens the episode menu; Enter on a typed name with no match searches Miruro for it and lists those results; Esc at the episode menu goes back to browsing, Esc at the list quits. Passing a query, `-S`, `-e` or `-c` skips the TUI home and uses the classic flow, as does a non-interactive terminal.
 
 Touch controls
 

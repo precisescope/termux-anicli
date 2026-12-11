@@ -1,0 +1,24 @@
+Checking dependencies...
+🎬 ani-cli Trending now
+type to filter · /genre · ⏎ watch
+
+  ╭──────────────────────────────────╮
+  │      ↑↓ move · ⏎ watch · /gen··  │
+  │  ❯ Search anime:          50/50  │
+  │  ──────────────────────────────  │
+  │  ▶   1 The Exiled Heavy Knigh··│ │
+  │  ▌   2 The Ramparts of Ice Se··│ │
+  │  ▌   3 ONE PIECE ★87           │ │
+  │  ▌   4 Overgeared ★79          │ │
+  │  ▌   5 The Laid-Off Cheat-Gra··  │
+  │  ▌   6 Fool Night ★82            │
+  │  ▌   7 Black Clover ★79          │
+  │  ▌   8 Black Clover Season 2 ··  │
+  │  ▌   9 The Iceblade Sorcerer ··  │
+  │  ▌   10 Reincarnated as a Swo··  │
+  │  ▌   11 FX Fighter Kurumi-cha··  │
+  │  ▌   12 Naruto: Shippuden ★82    │
+  │  ▌   13 The World's Strongest··  │
+  │  ▌   14 The Apothecary Diarie··  │
+  │  ▌   15 Bleach ★79               │
+  ╰──────────────────────────────────╯

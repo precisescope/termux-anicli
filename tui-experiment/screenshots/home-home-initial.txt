@@ -1,0 +1,21 @@
+Checking dependencies...
+🎬 ani-cli Trending now
+type to filter · /action = genre browse · ⏎ on a title to watch
+
+  ╭──────────────────────────────────────────────────────────────────────────╮
+  │      ↑/↓ navigate · ⏎ watch · /<genre> browse · esc quit                 │
+  │  ❯ Search anime:                                                  50/50  │
+  │  ──────────────────────────────────────────────────────────────────────  │
+  │  ▶   1 The Exiled Heavy Knight Knows How to Game the System (2026) ★6··│ │
+  │  ▌   2 The Ramparts of Ice Season 2 (2026) ★83 · 13 ep · Comedy, Dram··│ │
+  │  ▌   3 ONE PIECE (1999) ★87 · Action, Adventure, Comedy, Drama, Fantasy  │
+  │  ▌   4 Overgeared (2026) ★79 · 12 ep · Action, Adventure, Comedy, Fan··  │
+  │  ▌   5 The Laid-Off Cheat-Granting Mage Enjoys a Second Lease on Life··  │
+  │  ▌   6 Fool Night (2026) ★82 · 12 ep · Drama, Psychological, Sci-Fi, ··  │
+  │  ▌   7 Black Clover (2017) ★79 · 170 ep · Action, Adventure, Comedy, ··  │
+  │  ▌   8 Black Clover Season 2 (2026) ★88 · Action, Fantasy                │
+  │  ▌   9 The Iceblade Sorcerer Shall Rule the World II (2026) ★65 · Act··  │
+  │  ▌   10 Reincarnated as a Sword Season 2 (2026) ★75 · 12 ep · Action,··  │
+  │  ▌   11 FX Fighter Kurumi-chan (2026) ★67 · 12 ep · Drama, Slice of L··  │
+  │  ▌   12 Naruto: Shippuden (2007) ★82 · 500 ep · Action, Adventure, Co··  │
+  ╰──────────────────────────────────────────────────────────────────────────╯

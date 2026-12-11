@@ -1,0 +1,23 @@
+Checking dependencies...
+🎬 ani-cli Trending now
+type to filter · /action = genre browse · ⏎ on a title to watch
+🎬 ani-cli Trending now
+type to filter · /action = genre browse · ⏎ on a title to watch
+
+  ╭──────────────────────────────────────────────────────────────────────────╮
+  │      ↑/↓ navigate · ⏎ watch · /<genre> browse · esc quit                 │
+  │  ❯ Search anime: one piece                                      ⠼ 11/38  │
+  │  ──────────────────────────────────────────────────────────────────────  │
+  │  ▶   3 ONE PIECE (1999) ★87 · Action, Adventure, Comedy, Drama, Fantasy  │
+  │  ▌   ··s of Ice (2026) ★83 · 14 ep · Comedy, Drama, Romance, Slice of··  │
+  │  ▌   ·· me to Make a Love Potion! (2026) ★76 · 12 ep · Fantasy, Romance  │
+  │  ▌   ··rontier (2023) ★80 · 25 ep · Action, Adventure, Comedy, Fantas··  │
+  │  ▌   ··ergeared (2026) ★79 · 12 ep · Action, Adventure, Comedy, Fantasy  │
+  │  ▌   ·· Clover (2017) ★79 · 170 ep · Action, Adventure, Comedy, Fantasy  │
+  │  ▌   ··ppuden (2007) ★82 · 500 ep · Action, Adventure, Comedy, Drama,··  │
+  │  ▌   ··Goblin? (2026) ★64 · 12 ep · Action, Adventure, Comedy, Drama,··  │
+  │  ▌   ··e Ramparts of Ice Season 2 (2026) ★83 · 13 ep · Comedy, Drama,··  │
+  │  ▌   ·· (2026) ★69 · 13 ep · Action, Adventure, Ecchi, Fantasy, Romance  │
+  │  ▌   ··e Special Season 2 (2026) ★69 · 12 ep · Action, Adventure, Fan··  │
+  │                                                                          │
+  ╰──────────────────────────────────────────────────────────────────────────╯
