@@ -19,7 +19,7 @@ Pros  (˶ˆᗜˆ˵)
 - no pulseaudio server cosplay, sound goes through aaudio
 - made on an actual phone, inside termux, probably at an unreasonable hour
 
-Cons  ( ꩜ ᯅ ꩜;)
+Cons   (,,>﹏<,,)
 
 - no hardware decoding in this build (see below), so it's software decoding all the way down
 - needs the termux:x11 app opened, the script can't install that app for you no matter how much it wants to
