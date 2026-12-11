@@ -1,8 +1,0 @@
-Checking dependencies...
-🎬 ani-cli Trending now
-type to filter · /action = genre browse · ⏎ on a title to watch
-🎬 ani-cli Trending now
-type to filter · /action = genre browse · ⏎ on a title to watch
-miruro links fetched
-[gestures] ani-cli-x11 touch gestures: tap=pause, double-tap L/R=-/+10s, centre=
-fullscreen
