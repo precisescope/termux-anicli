@@ -1,6 +1,6 @@
 #!/bin/sh
 
-version_number="5.2.2-x11.1"
+version_number="5.2.2-x11.2"
 
 # UI
 
@@ -147,6 +147,8 @@ cleanup() {
     [ "$player_function" = "android_mpv" ] && : >"/storage/emulated/0/mpv/mpv.config.mp4" 2>/dev/null
     tput sgr0               # clears colors
     rm -f "${histfile}.new" # remove temp logfile
+    rm -rf "${TMPDIR:-${PREFIX:-/data/data/com.termux/files/usr}/tmp}"/ani-cli-x11-jobs.* \
+        "${TMPDIR:-${PREFIX:-/data/data/com.termux/files/usr}/tmp}"/ani-cli-x11-out.* 2>/dev/null
 }
 
 # SCRAPING
@@ -211,6 +213,60 @@ miruro_m3u8() {
     [ -n "$links" ] || links="default >$2"
 }
 
+# 0 if $1 (a collected `links` list) already contains what $quality
+# asked for. miruro_media fetches playlists in batches (see below) and
+# stops launching further batches once this is true, instead of
+# serially curling every remaining server/provider (each fetch is a
+# ~0.3-1.5s round trip on mobile data, and there can be 8+). If
+# nothing matches, the scan stays exhaustive and select_quality
+# falls back to best as before.
+_me_satisfied() {
+    case "${quality:-best}" in
+        best) [ -n "$1" ] ;;
+        # "worst" is the lowest quality overall, so no early match is
+        # ever safe: it has to scan everything (still in parallel).
+        worst) return 1 ;;
+        *) printf "%s\n" "$1" | grep -qm1 "^${quality} " ;;
+    esac
+}
+
+# Fetch one HLS playlist to stdout. Runs in a background subshell, so
+# miruro_curl's die() on a dead server only kills that job (leaving
+# an empty output file), not the whole scan. Arguments are passed in
+# explicitly so the values are expanded in the parent shell at launch
+# time, not raced by later loop iterations.
+_me_fetch_playlist() {
+    miruro_curl ${1:+-H "Origin: $1"} ${2:+-H "Referer: $2"} "$3"
+}
+
+# Wait for the current fetch batch, then expand its playlists (purely
+# local work) in enumeration order, appending formatted lines to
+# $_me_links. Globals used: _me_batchfile, _me_outdir, _me_links,
+# _me_expand_n, _me_inbatch.
+_me_flush_batch() {
+    wait
+    while IFS="$(printf '\037')" read -r _f_name _f_refr _f_origin _f_hls _f_q _f_url _f_sub; do
+        _me_expand_n=$((_me_expand_n + 1))
+        _me_file="$_me_outdir/$_me_expand_n"
+        [ -s "$_me_file" ] || continue
+        if [ "$_f_hls" = 1 ]; then
+            miruro_m3u8 "$(cat "$_me_file")" "$_f_url" || continue
+            _me_hls=1
+        else
+            links="${_f_q:-default} >${_f_url}"
+            _m3u8_audio=""
+            _me_hls=0
+        fi
+        printf "%s\n" "$links" >"$_me_outdir/.links"
+        while IFS= read -r _me_line; do
+            _me_links="${_me_links}$(printf '%s %s %s|%s|%s|%s|%s|%s\n' "${_me_line%% *}" "$_f_name" "${_me_line#* }" "$_f_refr" "$_f_origin" "$_me_hls" "$_m3u8_audio" "$_f_sub")
+"
+        done <"$_me_outdir/.links"
+    done <"$_me_batchfile"
+    : >"$_me_batchfile"
+    _me_inbatch=0
+}
+
 miruro_media() {
     mal_id="${anime_id##*:}"
     _me_show="${anime_id#*:}"
@@ -219,8 +275,18 @@ miruro_media() {
     _me_tracks=$(printf "%s\n" "$_me_page" | grep 'tracks:\[' | sed 's/.*tracks:\[//; s/\],config:.*//; s/{track:"/\n{track:"/g')
     _me_wanted="ssub sub"
     [ "$2" = "dub" ] && _me_wanted="dub"
+    _me_tmp="${TMPDIR:-${PREFIX:-/data/data/com.termux/files/usr}/tmp}"
+    _me_jobs="$(mktemp "$_me_tmp/ani-cli-x11-jobs.XXXXXX")" || return 1
+    _me_outdir="$(mktemp -d "$_me_tmp/ani-cli-x11-out.XXXXXX")" || { rm -f "$_me_jobs"; return 1; }
+    _me_batchfile="$_me_outdir/.batch"
     for _me_kind in $_me_wanted; do
-        _me_links=$(printf "%s\n" "$_me_tracks" | grep -m 1 -F "{track:\"$_me_kind\"" |
+        # Phase 1 (local only): enumerate every provider/server/stream
+        # as a \037-separated job record, in the page's original order.
+        # (\037, not tab: tab is IFS whitespace, so `read` would
+        # collapse empty fields -- e.g. an HLS job's quality -- and
+        # shift every later field into the wrong variable.)
+        : >"$_me_jobs"
+        printf "%s\n" "$_me_tracks" | grep -m 1 -F "{track:\"$_me_kind\"" |
             sed 's/{provider:"/\n{provider:"/g' | grep '^{provider:"' |
             while IFS= read -r _me_prov; do
                 _me_sub=$(printf "%s\n" "$_me_prov" | sed 's/} *, *{/}\n{/g' |
@@ -243,25 +309,46 @@ miruro_media() {
                                 _me_url=$(printf "%s\n" "$_me_stream" | sed -nE 's/.*url:"([^"]+)".*/\1/p')
                                 [ -n "$_me_url" ] || continue
                                 if printf "%s\n" "$_me_stream" | sed -nE 's/.*format:"([^"]+)".*/\1/p' | grep -q hls; then
-                                    _me_playlist=$(miruro_curl ${_me_origin:+-H "Origin: $_me_origin"} \
-                                        ${_me_refr:+-H "Referer: $_me_refr"} "$_me_url" 2>/dev/null) || continue
-                                    miruro_m3u8 "$_me_playlist" "$_me_url" || continue
-                                    _me_hls=1
+                                    _me_hls=1; _me_q=""
                                 else
-                                    _me_q=$(printf "%s\n" "$_me_stream" | sed -nE 's/.*quality:"([^"]+)".*/\1/p')
-                                    links="${_me_q:-default} >${_me_url}"
-                                    _m3u8_audio=""
                                     _me_hls=0
+                                    _me_q=$(printf "%s\n" "$_me_stream" | sed -nE 's/.*quality:"([^"]+)".*/\1/p')
                                 fi
-                                printf "%s\n" "$links" | while IFS= read -r _me_line; do
-                                    printf '%s %s %s|%s|%s|%s|%s|%s\n' "${_me_line%% *}" "$_me_name" \
-                                        "${_me_line#* }" "$_me_refr" "$_me_origin" "$_me_hls" "$_m3u8_audio" "$_me_sub"
-                                done
+                                printf '%s\037%s\037%s\037%s\037%s\037%s\037%s\n' "$_me_name" "$_me_refr" "$_me_origin" "$_me_hls" "$_me_q" "$_me_url" "$_me_sub" >>"$_me_jobs"
                             done
                     done
-            done)
+            done
+        [ -s "$_me_jobs" ] || continue
+        # Phase 2: fetch HLS playlists 4 at a time in parallel, expand
+        # each batch in order, and stop launching new batches once the
+        # requested quality is collected. Jobs in the batch that
+        # satisfies $quality are still expanded, so for a given quality
+        # the stable-sorted selection matches the old exhaustive scan
+        # (extra same-quality links can only come from later jobs,
+        # which sort after the satisfying one).
+        _me_links=""
+        _me_n=0
+        _me_expand_n=0
+        _me_inbatch=0
+        : >"$_me_batchfile"
+        while IFS="$(printf '\037')" read -r _f_name _f_refr _f_origin _f_hls _f_q _f_url _f_sub; do
+            _me_n=$((_me_n + 1))
+            printf '%s\037%s\037%s\037%s\037%s\037%s\037%s\n' "$_f_name" "$_f_refr" "$_f_origin" "$_f_hls" "$_f_q" "$_f_url" "$_f_sub" >>"$_me_batchfile"
+            if [ "$_f_hls" = 1 ]; then
+                _me_fetch_playlist "$_f_origin" "$_f_refr" "$_f_url" >"$_me_outdir/$_me_n" 2>/dev/null </dev/null &
+            else
+                printf '%s' "$_f_url" >"$_me_outdir/$_me_n"
+            fi
+            _me_inbatch=$((_me_inbatch + 1))
+            if [ "$_me_inbatch" -ge 4 ]; then
+                _me_flush_batch
+                _me_satisfied "$_me_links" && break
+            fi
+        done <"$_me_jobs"
+        [ "$_me_inbatch" -gt 0 ] && _me_flush_batch
         [ -n "$_me_links" ] && break
     done
+    rm -rf "$_me_outdir" "$_me_jobs"
     [ -n "$_me_links" ] || return 1
     links=$(printf "%s\n" "$_me_links" | sort -s -k 1,1nr)
 }
@@ -422,13 +509,17 @@ play_episode() {
             # episode ranges work between episodes. Touch: tap = pause,
             # double-tap left/right = -/+10s (see embedded gestures.lua).
             # NB --hwdec=no: Termux mpv's mediacodec hwdec aborts here.
-            # --profile=fast: cheaper scaling under llvmpipe (fewer dropped
-            # frames). Cache flags: smooth HLS over mobile networks.
+            # --vo=x11: skips gpu-next's libplacebo/Vulkan llvmpipe probe
+            # on every launch (~0.3-0.9s) and dropped 0 vs 108 frames in
+            # 10s of 720p testsrc next to --vo=gpu-next here. Override
+            # with ANI_CLI_PLAYER_FLAGS="--vo=gpu-next" if you prefer it.
+            # --profile=fast: cheaper scaling. Cache flags: smooth HLS
+            # over mobile networks.
             [ "$_x11_ready" = 1 ] || { ensure_x11_server; _x11_ready=1; }
             XCURSOR_SIZE=24 DISPLAY=:0 mpv --no-osc --no-input-default-bindings \
                 --input-conf="$x11_asset_dir/input.conf" \
                 --script="$x11_asset_dir/gestures.lua" \
-                --cursor-autohide=no --ao=aaudio --hwdec=no --fullscreen \
+                --cursor-autohide=no --ao=aaudio --hwdec=no --vo=x11 --fullscreen \
                 --profile=fast --cache=yes --cache-secs=120 \
                 --keepaspect-window=yes --keepaspect=yes \
                 --demuxer-max-bytes=256MiB --network-timeout=30 \
@@ -756,9 +847,9 @@ _try_start_x11() {
     command -v termux-x11 >/dev/null 2>&1 || return 1
     nohup termux-x11 :0 >/dev/null 2>&1 &
     _i=0
-    while [ "$_i" -lt 8 ]; do
+    while [ "$_i" -lt 40 ]; do
         server_is_up && return 0
-        sleep 0.5
+        sleep 0.1
         _i=$((_i + 1))
     done
     server_is_up
