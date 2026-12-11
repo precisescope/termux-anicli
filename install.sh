@@ -11,7 +11,9 @@
 #   termux-x11-nightly    (the Termux:X11 server binary)
 #   Termux:X11 app        (com.termux.x11, from F-Droid -- Android apps
 #                          cannot be installed silently from Termux, so
-#                          this one is checked + reported, not installed)
+#                          this one is only checked + reported, not
+#                          installed; missing it is a warning, not a
+#                          failure -- ani-cli re-checks at playback time)
 #
 # If everything is already present it installs nothing and just confirms.
 set -u
@@ -39,6 +41,42 @@ have_mpvx() {
 
 x11_repo_available() {
     apt-cache policy mpv-x 2>/dev/null | grep -qE 'Candidate: [0-9]'
+}
+
+# Is the Termux:X11 companion app (com.termux.x11) installed?
+# Returns 0 = found, 1 = checked and not found, 2 = could not check.
+#
+# Do NOT rely on a bare `pm list packages`: it dumps every package (slow)
+# and -- because Termux runs as an unprivileged app uid -- Android's
+# package-visibility filtering (Android 11+) can hide com.termux.x11 from
+# the unfiltered list on some devices even when it is installed, which
+# made this script wrongly warn (and abort) on working setups. A directed
+# `pm path <pkg>` query asks about this one package by name, and the
+# filtered `pm list packages <pkg>` / full list / `cmd package path` are
+# fallbacks for pm builds that answer those but not `path`.
+have_x11_app() {
+    local probe_bin=""
+    local checked=0
+
+    for probe_bin in pm /system/bin/pm; do
+        command -v "$probe_bin" >/dev/null 2>&1 && { checked=1; break; }
+    done
+    if [ "$checked" -eq 1 ]; then
+        "$probe_bin" path com.termux.x11 2>/dev/null | grep -q 'com\.termux\.x11' && return 0
+        "$probe_bin" list packages com.termux.x11 2>/dev/null | grep -q 'com\.termux\.x11' && return 0
+        "$probe_bin" list packages 2>/dev/null | grep -q 'com\.termux\.x11' && return 0
+    fi
+
+    for probe_bin in cmd /system/bin/cmd; do
+        if command -v "$probe_bin" >/dev/null 2>&1; then
+            checked=1
+            "$probe_bin" package path com.termux.x11 2>/dev/null | grep -q 'com\.termux\.x11' && return 0
+            break
+        fi
+    done
+
+    [ "$checked" -eq 1 ] && return 1
+    return 2
 }
 
 missing_pkgs=()
@@ -91,15 +129,6 @@ else
     info "Dependencies installed."
 fi
 
-# --- Termux:X11 companion app (cannot be installed from Termux) -------------
-if command -v pm >/dev/null 2>&1 && ! pm list packages 2>/dev/null | grep -q '^package:com.termux.x11$'; then
-    printf '\033[1;33mWarning: the Termux:X11 app (com.termux.x11) is not installed.\033[0m\n' >&2
-    printf '\033[1;33mInstall it from F-Droid (https://f-droid.org/packages/com.termux.x11/)\033[0m\n' >&2
-    printf '\033[1;33mand open it once, otherwise the video will not be visible:\033[0m\n' >&2
-    printf '\033[1;33m  pm install is not available to Termux, so this step is manual.\033[0m\n' >&2
-    exit 1
-fi
-
 # --- put the single-file ani-cli on PATH ------------------------------------
 SCRIPT_DIR="$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)"
 if [ -f "$SCRIPT_DIR/ani-cli" ]; then
@@ -111,3 +140,26 @@ else
 fi
 
 printf '%s\n' "$READY_MSG"
+
+# --- Termux:X11 companion app (cannot be installed from Termux) -------------
+# Reported only after everything above has completed, and non-fatal: the
+# apt packages are installed and ani-cli is linked either way, and ani-cli
+# re-checks for the app (and says this again) at playback time, which is
+# the only moment it actually matters. Android apps cannot be installed
+# silently from Termux (no `pm install` permission), so this step is
+# manual -- but it must not abort an otherwise-complete install.
+have_x11_app
+x11_app_status=$?
+if [ "$x11_app_status" -eq 1 ]; then
+    printf '\033[1;33mWarning: the Termux:X11 app (com.termux.x11) is not installed.\033[0m\n' >&2
+    printf '\033[1;33mInstall it from F-Droid (https://f-droid.org/packages/com.termux.x11/)\033[0m\n' >&2
+    printf '\033[1;33mand open it once before watching, otherwise the video will not be visible.\033[0m\n' >&2
+    printf '\033[1;33mThis step is manual: Termux has no permission to install Android apps (no pm install).\033[0m\n' >&2
+    printf '\033[1;33mani-cli is installed and linked regardless, and will remind you again at playback time.\033[0m\n' >&2
+    if have_bin termux-open-url; then
+        printf '\033[1;33mTip: run: termux-open-url https://f-droid.org/packages/com.termux.x11/\033[0m\n' >&2
+    fi
+elif [ "$x11_app_status" -eq 2 ]; then
+    printf '\033[1;33mWarning: could not verify whether the Termux:X11 app (com.termux.x11) is installed (no working pm/cmd found).\033[0m\n' >&2
+    printf '\033[1;33mIf the video is not visible at playback time, install it from F-Droid (https://f-droid.org/packages/com.termux.x11/) and open it once. ani-cli will remind you again then.\033[0m\n' >&2
+fi

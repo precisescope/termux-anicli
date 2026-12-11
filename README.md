@@ -48,7 +48,7 @@ you have the required dependencies,you can run the ani-cli ദ്ദി(˵ •̀
 ```
 if an install fails it exits angry and tells you exactly what's still missing :P
 
-the one thing it cannot install is the Termux:X11 **app** (`com.termux.x11` from F-Droid), because apps can't be installed silently from inside termux. install.sh detects it and yells instructions at you if it's missing. open the app once after installing. without the app the x server starts fine and shows absolutely nothing, very funny for about four seconds.
+the one thing it cannot install is the Termux:X11 **app** (`com.termux.x11` from F-Droid), because apps can't be installed silently from inside termux (no `pm install` permission). install.sh checks for it by name (`pm path com.termux.x11`, with fallbacks — a bare `pm list packages` can hide it under Android 11+ package-visibility filtering) and, if it's missing, warns with instructions *after* linking ani-cli: missing app is a non-fatal warning, not an install failure, and ani-cli re-checks and reminds you again at playback time. open the app once after installing. without the app the x server starts fine and shows absolutely nothing, very funny for about four seconds.
 
 Requirements
 

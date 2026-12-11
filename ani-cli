@@ -854,6 +854,36 @@ _try_start_x11() {
     done
     server_is_up
 }
+# Is the Termux:X11 companion app (com.termux.x11) installed?
+# Returns 0 = found, 1 = checked and not found, 2 = could not check.
+# A bare `pm list packages` is slow and, under Android 11+ package
+# visibility filtering from Termux's app uid, can omit com.termux.x11 on
+# some devices even when it is installed -- so ask for the package by
+# name first (`pm path`), with filtered/full list and `cmd package path`
+# as fallbacks. Keep in sync with install.sh.
+have_x11_app() {
+    _x11_pm=""
+    _x11_checked=0
+    for _x11_c in pm /system/bin/pm; do
+        if command -v "$_x11_c" >/dev/null 2>&1; then
+            _x11_pm="$_x11_c"; _x11_checked=1; break
+        fi
+    done
+    if [ -n "$_x11_pm" ]; then
+        "$_x11_pm" path com.termux.x11 2>/dev/null | grep -q 'com\.termux\.x11' && return 0
+        "$_x11_pm" list packages com.termux.x11 2>/dev/null | grep -q 'com\.termux\.x11' && return 0
+        "$_x11_pm" list packages 2>/dev/null | grep -q 'com\.termux\.x11' && return 0
+    fi
+    for _x11_c in cmd /system/bin/cmd; do
+        if command -v "$_x11_c" >/dev/null 2>&1; then
+            _x11_checked=1
+            "$_x11_c" package path com.termux.x11 2>/dev/null | grep -q 'com\.termux\.x11' && return 0
+            break
+        fi
+    done
+    [ "$_x11_checked" -eq 1 ] && return 1
+    return 2
+}
 # Called at playback time (after anime/episode selection), once.
 # If the server is already running (Termux:X11 open), just play. Otherwise
 # ask the user to open the Termux:X11 app first -- starting Xorg before
@@ -862,7 +892,9 @@ _try_start_x11() {
 ensure_x11_server() {
     command -v termux-x11 >/dev/null 2>&1 || die "termux-x11 not found. Run: pkg install x11-repo termux-x11-nightly"
     server_is_up && return 0
-    if command -v pm >/dev/null 2>&1 && ! pm list packages 2>/dev/null | grep -q '^package:com.termux.x11$'; then
+    have_x11_app
+    _x11_app_status=$?
+    if [ "$_x11_app_status" -eq 1 ]; then
         printf '\33[1;33mThe Termux:X11 app (com.termux.x11) is not installed.\033[0m\n' >&2
         printf '\033[1;33mInstall it from F-Droid: https://f-droid.org/packages/com.termux.x11/\033[0m\n' >&2
     fi
