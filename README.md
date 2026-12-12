@@ -15,7 +15,7 @@ Pros  (˶ˆᗜˆ˵)
 - tap = pause, double-tap sides = skip, you already know how this works
 - menus in termux, video in x11, nobody has to watch a terminal render anything
 - asks you to open termux:x11 only when it actually needs it, after you pick your episode
-- rotates with your phone and the anime doesn't get cropped into oblivion
+- portrait-first: the window fills the vertical display and the anime frame sits centred and whole — letterboxed, never cropped from the sides
 - no pulseaudio server cosplay, sound goes through aaudio
 - made on an actual phone, inside termux, probably at an unreasonable hour
 
@@ -32,8 +32,8 @@ What does it do?
 - Picks episodes, remembers where you stopped (`-c` continues)
 - Plays the stream in termux:x11 with mpv, fullscreen, sound on
 - Starts (or finds) the x11 server at playback time, not before you even get to pick anything
-- Touch controls: tap, double-tap left, double-tap right, that's it, that's the whole tutorial
-- Rotation: portrait, landscape, both fine, anime stays visible
+- Touch controls via the floating pointer (tap = pause, double-tap the sides = ∓10s) plus ←/→ arrow keys recommended for skipping, `q`/`Esc` to exit the player — that's the whole tutorial (see Touch controls)
+- Vertical (portrait) by default: window fills the display from the first frame, the frame itself stays centred and fully visible, letterboxed with black bars top/bottom instead of cropped from the sides (see Vertical mode)
 
 Installation
 
@@ -55,7 +55,7 @@ Requirements
 - Termux, obviously
 - the dependencies above (install.sh handles it)
 - the Termux:X11 app, opened once
-- Android auto-rotate enabled if you want rotation to actually happen (see rotation section, it's a whole thing)
+- your phone in vertical/portrait orientation — that's the default and the only orientation this build targets (see Vertical mode; no rotation/auto-rotate setup needed)
 
 Usage
 
@@ -72,27 +72,40 @@ after an episode ends you're back in termux with upstream's next / replay / prev
 
 the TUI home (plain `ani-cli`, interactive terminal only): a banner with the current list on top, the `Search anime:` prompt in a boxed fzf menu, and trending series below it — each row shows year, score, episode count and genres, so typing a title *or a genre word* (e.g. `action`) filters the list live. Enter on a title opens the episode menu; Enter on a typed name with no match searches Miruro for it and lists those results; Esc at the episode menu goes back to browsing, Esc at the list quits. Passing a query, `-S`, `-e` or `-c` skips the TUI home and uses the classic flow, as does a non-interactive terminal.
 
-Touch controls
+Touch controls — the floating pointer
 
-this is the part where you tap the video like a normal person:
+this is the part where you tap the video like a normal person. termux:x11 turns each touch into a mouse click, and a small floating pointer — a little diamond marker — shows at the exact spot you tapped for ~0.45s, so you can see where your taps are landing. you aim the pointer, the player works out what you meant:
 
-- tap anywhere on the screen → pause / resume
-- double-tap the left third → -10 seconds
-- double-tap the right third → +10 seconds
-- double-tap the middle third → fullscreen on/off
+- **single tap anywhere → pause / resume.** including the middle of the screen: tap once in the centre and the show pauses (tap again to resume). on-screen text (`Paused` / `Playing`) confirms it.
+- **double-tap the left side → back 10 seconds** (`-10s`), and **double-tap the right side → forward 10 seconds** (`+10s`). the sides are the left/right roughly-thirds of the whole window width — in portrait that includes the black bars above/below the letterboxed frame; what matters is where the pointer lands left-to-right.
+- **double-tap the middle → fullscreen on/off** (the one centre gesture that is *not* pause; a single centre tap is pause, see above).
 
-a small floating cursor-ish diamond marker appears at the exact spot you tapped, because trust issues. single tap waits ~0.32s before pausing so it can be told apart from the first half of a double-tap (yes, pause feels 0.32s late, that's the tax, youtube pays it too). double-tap seeks fire instantly on the second press. long-presses and drags are ignored.
-on-screen text (`Paused`, `+10s`, `-10s`) confirms what just happened. keyboard works too if you have one: space = pause, arrows = ∓10s, f = fullscreen, q = quit, the usual suspects.
+fine print, all from the embedded `gestures.lua`: a tap has to start and end near the same spot, so long-presses and drags are ignored (no seeking by dragging). a single tap waits ~0.32s before pausing so it can be told apart from the first half of a double-tap (yes, pause feels 0.32s late, that's the tax, youtube pays it too); double-tap seeks fire instantly on the second press, so double-tapping the sides never pauses/replays first.
 
-Rotation
+Keyboard — recommended for skipping
 
-works in portrait and landscape. the termux:x11 app resizes the x display when you rotate, mpv runs with `--keepaspect-window=yes --keepaspect=yes` forced on so the anime letterboxes instead of getting beheaded, and a little watcher in the embedded lua re-applies fullscreen whenever the window size changes so the picture refits instead of staying dressed as the old orientation.
+if you have a keyboard attached, **use ← / → for skipping: ← jumps back 10 seconds and → jumps forward 10 seconds per press** — mash → to skip an intro fast, ← to rewatch a moment. it's the same ±10s as the double-tap sides, smaller taps, no pointer gymnastics. the rest of the embedded `input.conf`, for completeness: space/p = pause, ↑/↓ = volume ±5, m = mute, f = fullscreen, `[`/`]` = speed ∓0.1 (0 or Backspace resets speed to 1), mouse wheel = volume.
 
-for this to actually happen you need rotation enabled at two levels:
-- Android **auto-rotate** on (quick settings tile, you know the one)
-- in the Termux:X11 app preferences, allow rotation / fit resolution to orientation if your build has that toggle
+Exiting the anime
 
-the resize itself is 100% the app's job. this xorg refuses client-side RandR mode switches (`xrandr -s` just fails), so ani-cli cannot and does not try to rotate anything by itself. it just reacts gracefully once the app does its thing.
+- **press `q` or `Esc` → the player quits** and you're back in Termux at ani-cli's post-episode menu (`next` / `replay` / `previous` / `select` / `change_quality` / `quit`); pick `quit` to leave ani-cli entirely (Esc at that menu also backs out).
+- there is **no touch gesture to quit** — double-tapping the centre only toggles fullscreen — so quitting the player needs a keyboard (`q`/`Esc`).
+- no keyboard handy? switch back to the Termux app and press **Ctrl+C**: that kills the player and ani-cli itself outright, so you skip the post-episode menu — fine as an emergency exit, just know that's the trade.
+
+Vertical mode
+
+portrait (vertical) is the default — and the only orientation this build targets. horizontal/landscape is not specially handled and isn't a goal right now, so don't rotate expecting it to be a feature. keep the phone upright and everything below is just how it starts.
+
+from x11.5 (x11.4 added the explicit geometry), mpv is launched with `--fullscreen --geometry=100%x100%+0+0 --force-window-position=yes --keepaspect-window=no --keepaspect=yes --panscan=0 --video-align-x=0 --video-align-y=0`, and each part earns its place:
+
+- `--geometry=100%x100%+0+0 --force-window-position=yes`: mpv places its own window at the top-left sized as percentages of the x display's current size, so the window fills the portrait display from the very first frame instead of depending on the video size or a fullscreen hint a window manager (there isn't one) would have to honour. percentages, so no hardcoded resolution for your phone, and no extra tools — no xdotool/wmctrl/xrandr dependency was added, it's all mpv's own options. `--force-window-position` re-applies it on automatic resizes (next episode, video size change).
+- `--keepaspect-window=no`: the *window* is allowed to fill the tall portrait display instead of being locked to the video's (landscape) aspect.
+- `--keepaspect=yes` + `--video-align-x=0 --video-align-y=0`: the *video* inside keeps its own aspect ratio and sits centred — in portrait a 16:9 show letterboxes with black bars above and below, whole frame visible.
+- `--panscan=0`: pan-and-scan cropping is explicitly off. this is the knob that would otherwise crop the sides of a wide frame away to fill a tall display; off means no side cutouts, ever. (`--keepaspect`, `--panscan` and `--video-align-*` happen to also be mpv's defaults — they're spelled out so a stray user config/profile can't quietly reintroduce cropping or off-centre video; `--keepaspect-window=no` is the deliberate non-default. `ANI_CLI_PLAYER_FLAGS` is appended after all of them, so you can still override on purpose.)
+
+the x display's size itself is the termux:x11 app's job: the app decides the resolution when the server connects, and the percentage geometry adapts to whatever portrait size it gives — ani-cli never hardcodes pixels. and this xorg refuses client-side RandR mode switches (`xrandr -s` just fails), so ani-cli cannot and does not try to resize the display by itself.
+
+if the app does resize the display mid-playback (resolution-mode switch, orientation change, whatever), a little watcher in the embedded lua refits the window (debounced, ignoring the first size it sees so normal startup doesn't flicker): windowed it re-applies the launch geometry; fullscreen it toggles fullscreen off/on with a short gap between (toggling in the same tick can coalesce into no change at all, which left the window at the old size — fixed in x11.4) and re-applies the geometry in between. if you override the geometry yourself via `ANI_CLI_PLAYER_FLAGS="--geometry=80%x80%+10%+10%"`, the watcher re-applies *your* geometry, not the built-in one.
 
 Performance things to know
 
@@ -111,8 +124,8 @@ Things to know
 - readiness is probed by actually connecting to the display socket. termux:x11's xorg often has NO filesystem socket file (abstract socket only), and naive `[ -S socket ]` checks will confidently tell you x11 is closed while it's right there. this was a real bug. it's fixed. moving on.
 - the touch lua and key bindings are embedded inside the single ani-cli file and written out to `~/.cache/ani-cli-x11/` on each run. delete that folder any time, it regenerates, no drama.
 - upstream's `-U` would overwrite these patches with stock upstream. don't. update by replacing the single file instead.
-- `ANI_CLI_PLAYER=android_mpv` (or `-v`) restores upstream's android app player if you ever want the old behaviour back.
-- keyboard bindings live in the embedded input.conf (space, arrows, f, q, volume, speed stuff).
+- `ANI_CLI_PLAYER=android_mpv` restores upstream's mpv-android app player if you ever want the old behaviour back; `-v` instead selects the VLC app player (`android_vlc` on Android).
+- keyboard bindings live in the embedded input.conf — see "Keyboard" and "Exiting the anime" above (←/→ skip ∓10s, q/Esc quits the player back to ani-cli's post-episode menu).
 - the video needs the Termux:X11 app open to be *visible*. server running ≠ picture on screen.
 
 License

@@ -1,6 +1,6 @@
 #!/bin/sh
 
-version_number="5.2.2-x11.3"
+version_number="5.2.2-x11.6"
 
 # UI
 
@@ -258,9 +258,13 @@ help_info() {
         Display a countdown to the next episode
       -U, --update
         Update the script (Termux:X11 build: re-download the single file instead)
-    On Android the player autostarts in Termux:X11. Touch controls there:
-      tap = pause/play, double-tap left = -10s, double-tap right = +10s,
-      double-tap centre = fullscreen.
+    On Android the player autostarts in Termux:X11. Touch controls there
+    (a small floating pointer/marker shows where you tapped):
+      tap anywhere (incl. centre) = pause/play, double-tap left side = -10s,
+      double-tap right side = +10s, double-tap centre = fullscreen.
+    Keyboard (recommended for skipping): LEFT = -10s, RIGHT = +10s per press.
+    Exit the player with q or ESC (back to the post-episode menu); there is
+    no touch gesture to quit.
     Some example usages:
       %s -q 720p banana fish
       %s --skip -S 2 one piece
@@ -684,13 +688,34 @@ play_episode() {
             # with ANI_CLI_PLAYER_FLAGS="--vo=gpu-next" if you prefer it.
             # --profile=fast: cheaper scaling. Cache flags: smooth HLS
             # over mobile networks.
+            # Portrait (vertical) is the default/target orientation;
+            # landscape is not specially handled. --geometry=100%x100%+0+0
+            # --force-window-position: the window is placed by mpv itself,
+            # sized as a percentage of whatever the X display's current
+            # (portrait) size is -- nothing hardcoded, no extra tools
+            # needed -- at the top-left, i.e. filling the display from
+            # the very first frame, instead of leaving the initial
+            # placement to the video size and the fullscreen hint (which
+            # a window manager that is not there would have to honour).
+            # force-window-position re-applies it on automatic resizes
+            # (next episode, video size change); gestures.lua re-applies
+            # it when the display itself resizes.
+            # The whole frame stays visible and centred, nothing cropped
+            # from the sides: --keepaspect-window=no lets the window fill
+            # the portrait display, --keepaspect=yes letterboxes the
+            # video inside it at its own aspect (centred by
+            # --video-align-x/y=0, black bars above/below in portrait),
+            # and --panscan=0 forbids pan-and-scan cropping the sides
+            # away to fill the taller display.
             [ "$_x11_ready" = 1 ] || { ensure_x11_server; _x11_ready=1; }
             XCURSOR_SIZE=24 DISPLAY=:0 mpv --no-osc --no-input-default-bindings \
                 --input-conf="$x11_asset_dir/input.conf" \
                 --script="$x11_asset_dir/gestures.lua" \
                 --cursor-autohide=no --ao=aaudio --hwdec=no --vo=x11 --fullscreen \
+                --geometry=100%x100%+0+0 --force-window-position=yes \
                 --profile=fast --cache=yes --cache-secs=120 \
-                --keepaspect-window=yes --keepaspect=yes \
+                --keepaspect-window=no --keepaspect=yes \
+                --panscan=0 --video-align-x=0 --video-align-y=0 \
                 --demuxer-max-bytes=256MiB --network-timeout=30 \
                 --referrer="$refr" ${_hdr:+"$_hdr"} ${_hls_flag:+"$_hls_flag"} \
                 ${audio_link:+--audio-file="$audio_link"} ${sub_link:+--sub-file="$sub_link"} \
@@ -933,16 +958,40 @@ mp.add_forced_key_binding("MBTN_LEFT", "ani-cli-x11-tap-gesture", function(event
     end
 end, { complex = true, repeatable = false })
 
--- Auto-rotate: when the phone rotates, the Termux:X11 app resizes the
--- display and mpv gets a new window size. Re-apply fullscreen (debounced)
--- so the window refits the new size instead of staying at the old one.
--- Combined with --keepaspect*, the video stays fully visible
--- (letterboxed) in both portrait and landscape.
-local last_w, last_h, refit_timer = nil, nil, nil
-local function refit_fullscreen()
+-- Display-resize refit (portrait/vertical is the default orientation;
+-- landscape is not specially handled): when the Termux:X11 app resizes
+-- the display, mpv gets a new window size. Refit the window to the new
+-- display size (debounced) instead of staying at the old one. The
+-- initial placement already fills the portrait display via
+-- --geometry=100%x100%+0+0 (see the mpv command line in ani-cli), so
+-- this only has to re-apply that geometry after a display resize:
+-- windowed, setting the geometry property again does that; fullscreen,
+-- mpv ignores the geometry resize (only the window manager would act
+-- on it, and there is none), so toggle fullscreen off/on to get mpv
+-- itself to resize the window to the new display. Either way the
+-- geometry re-read here is the one ani-cli launched with, so a custom
+-- geometry from ANI_CLI_PLAYER_FLAGS is respected. The video itself is
+-- untouched by the refit: --keepaspect=yes with --panscan=0 keeps the
+-- whole frame visible and centred (letterboxed in portrait, nothing
+-- cropped from the sides).
+local initial_geometry = mp.get_property("geometry")
+local last_w, last_h, refit_timer, fs_timer = nil, nil, nil, nil
+local function refit_window()
     if mp.get_property_bool("fullscreen", false) then
+        -- Off and on again, separated by a tick: setting both in the
+        -- same breath can coalesce into no change at all in the VO,
+        -- leaving the window at the old size/position. In between,
+        -- re-apply the geometry (now windowed, so it takes effect).
         mp.set_property_bool("fullscreen", false)
-        mp.set_property_bool("fullscreen", true)
+        if fs_timer then fs_timer:kill() end
+        fs_timer = mp.add_timeout(0.15, function()
+            if initial_geometry and initial_geometry ~= "" then
+                mp.set_property("geometry", initial_geometry)
+            end
+            mp.set_property_bool("fullscreen", true)
+        end)
+    elseif initial_geometry and initial_geometry ~= "" then
+        mp.set_property("geometry", initial_geometry)
     end
 end
 local function maybe_refit()
@@ -953,7 +1002,7 @@ local function maybe_refit()
     last_w, last_h = w, h
     if first then return end
     if refit_timer then refit_timer:kill() end
-    refit_timer = mp.add_timeout(0.3, refit_fullscreen)
+    refit_timer = mp.add_timeout(0.3, refit_window)
 end
 mp.observe_property("osd-width", "number", maybe_refit)
 mp.observe_property("osd-height", "number", maybe_refit)
