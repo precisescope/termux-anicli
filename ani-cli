@@ -1,6 +1,6 @@
 #!/bin/sh
 
-version_number="5.2.2-x11.6"
+version_number="5.2.2-x11.7"
 
 # UI
 
@@ -58,14 +58,19 @@ nth() {
 # --- TUI home -----------------------------------------------------------------
 # ./ani-cli with no query opens a browse screen: banner + status on top,
 # fzf box below whose prompt is "❯ Search anime: ". Typing filters the
-# loaded catalog live (titles *and* the genre words shown in each title
-# line are searchable text). Enter on a match watches it (AniList items
-# are resolved to a Miruro id on selection; Miruro results already carry
-# one). Enter with no match searches Miruro for the typed text and
-# browses those results. Esc quits. Catalogs are TSV: id <TAB> title
-# <TAB> genres <TAB> score <TAB> episodes <TAB> year. Display lines are
-# numbered; the number maps back to the catalog row. AniList needs no
-# API key.
+# loaded catalog live as you type (fzf is --disabled and reloads the
+# list from tui_filter_catalog on every keystroke, via this script's
+# hidden --tui-filter-catalog mode): text without a leading / matches
+# TITLES only, while /action matches GENRES only. Arrow keys (and
+# ^P/^N) move in the filtered list. Enter on a match watches it
+# (AniList items are resolved to a Miruro id on selection; Miruro
+# results already carry one). Enter with no match searches Miruro for
+# the typed text and browses those results (a /genre query with no
+# match just stays put: genres are local to the loaded catalog). Esc
+# quits. Catalogs are TSV: id <TAB> title <TAB> genres <TAB> score
+# <TAB> episodes <TAB> year. Display lines keep their original catalog
+# number even when filtered, so the number maps back to the catalog
+# row. AniList needs no API key.
 
 # AniList trending catalog as TSV (see above).
 anilist_catalog() {
@@ -91,28 +96,119 @@ anilist_catalog() {
     done
 }
 
+# terminal width for the TUI formatters (falls back to tput/80 when
+# there is no tty, e.g. inside fzf's reload subshell)
+_tui_cols() {
+    _size=$({ stty size </dev/tty 2>/dev/null || true; } 2>/dev/null)
+    _cols="${_size##* }"
+    case "$_cols" in ""|*[!0-9]*) _cols=$(tput cols 2>/dev/null || echo 80) ;; esac
+    printf "%s" "$_cols"
+}
+
+# one display line: $1 = catalog number, $2 = title, $3 = genres (csv),
+# $4 = score, $5 = episodes, $6 = year, $7 = terminal width.
+# Genres render as slash-tags (/Action /Drama) so the active filter
+# mode is visible on each row. Narrow terminals drop year/episode
+# meta but keep the slash-genres: genre filtering is the point there,
+# and with full meta fzf would scroll the title off-screen.
+_tui_format_row() {
+    _meta=""
+    _g_fmt=""
+    if [ -n "$3" ]; then
+        # "Action,Drama" -> "/Action /Drama" (pure shell: this runs
+        # on every fzf reload keystroke, avoid a sed fork per row)
+        _g_tail="$3"
+        while [ -n "$_g_tail" ]; do
+            _g_one="${_g_tail%%,*}"
+            while case "$_g_one" in " "*) true ;; *) false ;; esac; do _g_one="${_g_one# }"; done
+            if [ -n "$_g_one" ]; then
+                [ -n "$_g_fmt" ] && _g_fmt="$_g_fmt "
+                _g_fmt="$_g_fmt/$_g_one"
+            fi
+            case "$_g_tail" in *,*) _g_tail="${_g_tail#*,}" ;; *) break ;; esac
+        done
+    fi
+    if [ "${7:-80}" -lt 55 ] 2>/dev/null; then
+        [ -n "$4" ] && [ "$4" != "--" ] && _meta=" ★$4"
+        [ -n "$_g_fmt" ] && _meta="$_meta $_g_fmt"
+    else
+        [ -n "$6" ] && _meta="$_meta ($6)"
+        [ -n "$4" ] && [ "$4" != "--" ] && _meta="$_meta ★$4"
+        [ -n "$5" ] && [ "$5" != "?" ] && _meta="$_meta · $5 ep"
+        [ -n "$_g_fmt" ] && _meta="$_meta · $_g_fmt"
+    fi
+    printf "%s %s%s\n" "$1" "$2" "$_meta"
+}
+
 # catalog TSV (stdin) -> numbered display lines for fzf
-# Narrow terminals get a compact format (number, title, score only):
-# with full meta, fzf horizontally scrolls long lines to the genre
-# match and the title scrolls off-screen.
 tui_format_catalog() {
     _n=0
-    _cols=$(stty size </dev/tty 2>/dev/null | cut -d" " -f2)
-    case "$_cols" in ""|*[!0-9]*) _cols=$(tput cols 2>/dev/null || echo 80) ;; esac
+    _cols=$(_tui_cols)
     while IFS="$(printf '\t')" read -r _id _t _g _s _e _y || [ -n "$_id" ]; do
         [ -n "$_t" ] || continue
         _n=$((_n + 1))
-        _meta=""
-        if [ "$_cols" -lt 55 ] 2>/dev/null; then
-            [ -n "$_s" ] && [ "$_s" != "--" ] && _meta=" ★$_s"
-        else
-            [ -n "$_y" ] && _meta="$_meta ($_y)"
-            [ -n "$_s" ] && [ "$_s" != "--" ] && _meta="$_meta ★$_s"
-            [ -n "$_e" ] && [ "$_e" != "?" ] && _meta="$_meta · $_e ep"
-            _g_fmt=$(printf "%s" "$_g" | sed 's/,/, /g')
-            [ -n "$_g_fmt" ] && _meta="$_meta · $_g_fmt"
-        fi
-        printf "%s %s%s\n" "$_n" "$_t" "$_meta"
+        _tui_format_row "$_n" "$_t" "$_g" "$_s" "$_e" "$_y" "$_cols"
+    done 2>/dev/null # fzf may exit on Enter before stdin EOF: silence EPIPE
+}
+
+# Filter a catalog by the TUI query, then format the matches.
+# $1 = query, $2 = catalog TSV file. A leading / (after optional
+# spaces) filters by GENRE only (every space/slash/comma-separated
+# word after it must appear in the row's genre list); anything else
+# filters by TITLE only (every word must be a substring of the title
+# or a fuzzy subsequence of it, so "nruto" finds Naruto). Matching is
+# done in awk (one process per keystroke, no network); matches keep
+# their original catalog row number, \037-separated so empty genre /
+# score fields cannot shift columns. This is also the entry point of
+# the hidden --tui-filter-catalog mode fzf reloads through.
+tui_filter_catalog() {
+    _cols=$(_tui_cols)
+    awk -v q="$1" '
+        BEGIN {
+            FS = "\t"; OFS = "\037"
+            sub(/^[ \t]+/, "", q)
+            genre_mode = (substr(q, 1, 1) == "/")
+            if (genre_mode) q = substr(q, 2)
+            ntok = split(q, toks, "[ \t/,]+")
+        }
+        function fuzzy(hay, needle,   i, c, p) {
+            p = 1
+            for (i = 1; i <= length(needle); i++) {
+                c = substr(needle, i, 1)
+                p = index(substr(hay, p), c)
+                if (p == 0) return 0
+            }
+            return 1
+        }
+        # 0 = no match, 1 = fuzzy-only (titles), 2 = every word is a
+        # plain substring: tier 2 rows are listed before tier 1
+        function match_tier(   i, tok, hay, tier) {
+            hay = tolower(genre_mode ? $3 : $2)
+            tier = 2
+            for (i = 1; i <= ntok; i++) {
+                tok = tolower(toks[i])
+                if (tok == "") continue
+                if (index(hay, tok) > 0) continue
+                if (genre_mode || !fuzzy(hay, tok)) return 0
+                tier = 1
+            }
+            return tier
+        }
+        $2 != "" {
+            n++
+            if ((tier = match_tier()) > 0) {
+                cnt++
+                line[cnt] = n OFS $1 OFS $2 OFS $3 OFS $4 OFS $5 OFS $6
+                rank[cnt] = tier
+            }
+        }
+        END {
+            for (pass = 2; pass >= 1; pass--)
+                for (i = 1; i <= cnt; i++)
+                    if (rank[i] == pass) print line[i]
+        }
+    ' "$2" | while IFS="$(printf '\037')" read -r _n _id _t _g _s _e _y; do
+        _tui_format_row "$_n" "$_t" "$_g" "$_s" "$_e" "$_y" "$_cols"
     done 2>/dev/null # fzf may exit on Enter before stdin EOF: silence EPIPE
 }
 
@@ -132,24 +228,46 @@ tui_home() {
     _tui_mode="anilist"
     _tui_label="Trending now"
     _tui_query=""
+    command -v awk >/dev/null 2>&1 || return 2 # live filtering needs awk
     _catalog=$(anilist_catalog) || return 2
     [ -n "$_catalog" ] || return 2
 
+    # fzf's change:reload re-runs this script (hidden
+    # --tui-filter-catalog mode) to re-filter the catalog on every
+    # keystroke, so it needs a stable path to ourselves and to the
+    # current catalog on disk. Both are quoted for the reload shell.
+    _tui_self="$0"
+    case "$_tui_self" in
+        */*) ;; # absolute or relative path: fzf children keep our cwd
+        *) [ -f "$_tui_self" ] && _tui_self="./$_tui_self" ;;
+    esac
+    _tui_file="$(mktemp "${TMPDIR:-${PREFIX:-/data/data/com.termux/files/usr}/tmp}/ani-cli-x11-catalog.XXXXXX")" || return 2
+    _tui_self_q=$(printf "%s" "$_tui_self" | sed "s/'/'\\\\''/g")
+    _tui_file_q=$(printf "%s" "$_tui_file" | sed "s/'/'\\\\''/g")
+    _tui_reload="$_tui_self_q --tui-filter-catalog {q} '$_tui_file_q'"
+
     while :; do
-        _cols=$(stty size </dev/tty 2>/dev/null | cut -d" " -f2)
-        case "$_cols" in ""|*[!0-9]*) _cols=$(tput cols 2>/dev/null || echo 80) ;; esac
+        _cols=$(_tui_cols)
         if [ "$_cols" -lt 55 ] 2>/dev/null; then
-            _hint="↑↓ move · ⏎ watch · esc quit"
-            _banner_hint="type to filter · ⏎ watch"
+            _hint="name=title · /genre=genre · ↑↓ pick · ⏎ watch · esc quit"
+            _banner_hint="type a name, or /genre · ⏎ watch"
         else
-            _hint="↑/↓ navigate · ⏎ watch · esc quit"
-            _banner_hint="type a title or genre to filter · ⏎ on a title to watch"
+            _hint="type name = by title · /action = by genre · ↑/↓ choose · ⏎ watch · esc quit"
+            _banner_hint="type a title to filter by name, /action to filter by genre · ⏎ watch"
         fi
         printf "\033[1;36mani-cli\033[0m \033[1m%s\033[0m\n" "$_tui_label"
         printf "\033[2m%s\033[0m\n" "$_banner_hint"
+        printf "%s\n" "$_catalog" >"$_tui_file"
 
-        _result=$(printf "%s\n" "$_catalog" | tui_format_catalog | fzf \
+        # --disabled: fzf itself does no matching; change:reload runs
+        # tui_filter_catalog with the live query ({q}) instead, which
+        # is what makes /... mean genre and bare text mean title.
+        # Arrow keys still move through the (re)filtered list.
+        _result=$(tui_filter_catalog "$_tui_query" "$_tui_file" | fzf \
+            --disabled \
             --print-query --query="$_tui_query" \
+            --bind="change:reload:$_tui_reload" \
+            --bind="up:up,down:down,ctrl-p:up,ctrl-n:down" \
             --layout=reverse --cycle \
             --height="~70%" --min-height=12 \
             --border=rounded --margin=1,2 --padding=0,1 \
@@ -160,13 +278,16 @@ tui_home() {
             --color="prompt:bold:36,pointer:bold:36,marker:bold:33,header:dim:37,info:dim:37" \
             $menu_extra_flags)
         _status=$?
-        [ "$_status" -eq 130 ] && return 1
+        [ "$_status" -eq 130 ] && { rm -f "$_tui_file"; _tui_file=""; return 1; }
         _tui_query=$(printf "%s\n" "$_result" | sed -n '1p')
         _tui_sel=$(printf "%s\n" "$_result" | sed -n '2p')
 
         if [ -n "$_tui_sel" ]; then
             _n=$(printf "%s" "$_tui_sel" | cut -d" " -f1)
-            _entry=$(printf "%s\n" "$_catalog" | sed -n "${_n}p")
+            case "$_n" in ""|*[!0-9]*) continue ;; esac
+            # display numbers count titled rows only (see
+            # tui_filter_catalog), so map back the same way
+            _entry=$(awk -v n="$_n" -F'\t' '$2 != "" { c++; if (c == n) print }' "$_tui_file")
             [ -n "$_entry" ] || continue
             _key=$(printf "%s" "$_entry" | cut -f 1)
             _title=$(printf "%s" "$_entry" | cut -f 2)
@@ -179,16 +300,22 @@ tui_home() {
                 anime_id="$_key"
             fi
             anime_title="$_title"
-            ep_list="$(miruro_episodes "$anime_id")" || exit 1
-            ep_no=$(printf "%s" "$ep_list" | nth "Select episode: " "$menu_multi_flag") && return 0
+            ep_list="$(miruro_episodes "$anime_id")" || { rm -f "$_tui_file"; _tui_file=""; exit 1; }
+            ep_no=$(printf "%s" "$ep_list" | nth "Select episode: " "$menu_multi_flag") && { rm -f "$_tui_file"; _tui_file=""; return 0; }
             ep_no=""
             continue
         fi
 
-        case "$_tui_query" in
+        _q=$(printf "%s" "$_tui_query" | sed 's/^[[:space:]]*//')
+        case "$_q" in
             "") ;; # Enter with nothing typed/matched: just redraw
+            /*)
+                # genre query with no local match: keep the query so
+                # it can be edited, and do not remote-search a genre
+                # name as if it were a title
+                info "No genre in this list matches '${_q#/}'. Try /action, /comedy, /drama..."
+                ;;
             *)
-                _q=$(printf "%s" "$_tui_query" | sed "s/^'//; s|^/||")
                 _res=$(miruro_search "$(printf "%s" "$_q" | sed 's/ /+/g; s/|/ /g')") || _res=""
                 if [ -n "$_res" ]; then
                     _catalog=$(printf "%s\n" "$_res" | while IFS="$(printf '\t')" read -r _fid _ftitle; do
@@ -317,6 +444,7 @@ dep_ch_failover() {
 }
 
 cleanup() {
+    [ -n "${_tui_file:-}" ] && rm -f "$_tui_file"
     [ "$player_function" = "android_mpv" ] && : >"/storage/emulated/0/mpv/mpv.config.mp4" 2>/dev/null
     tput sgr0               # clears colors
     rm -f "${histfile}.new" # remove temp logfile
@@ -788,6 +916,16 @@ play() {
     # moves up to stored position and deletes to end
     [ "$player_function" != "debug" ] && [ "$player_function" != "download" ] && tput rc && tput ed
 }
+
+# Hidden TUI helper: fzf's change:reload in tui_home re-invokes this
+# script on every keystroke to re-filter the catalog file ($2) by the
+# live query ($1: /genre = by genre, bare text = by title). Handled
+# here, before MAIN setup, so a reload never probes players/deps.
+if [ "$1" = "--tui-filter-catalog" ]; then
+    shift
+    tui_filter_catalog "$1" "$2"
+    exit 0
+fi
 
 # MAIN
 
@@ -1267,7 +1405,7 @@ case "$source" in
     *)
         # TUI home: no query given + interactive fzf +
         # no explicit -S/-e selection -> browse screen (search on top,
-        # catalog below, genre words in each title line are filterable).
+        # catalog below; typing filters by title, /genre by genre).
         # Sets anime_id/title,
         # ep_list and ep_no on success; falls back to the classic
         # search prompt below if the catalog cannot be loaded.

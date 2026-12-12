@@ -4,7 +4,7 @@ ani-cli but the anime plays in termux:x11 :P
 menus still happen in normal termux like a civilised terminal program, video happens in the x11 window, and you poke the video with your fingers like it's a youtube video that minds its own business ;)
 
 it's literally one file. `~/ani-x11/ani-cli`, symlinked into `$PREFIX/bin/ani-cli`, so you just type `ani-cli` and go.
-under the hood it's upstream [ani-cli](https://github.com/pystardust/ani-cli) 5.2.2 with a handful of patches. same search, same episode lists, same history, same sources as desktop ani-cli. the patches just change who plays the video and how you scream at it with your thumbs.
+under the hood it's upstream [ani-cli](https://github.com/pystardust/ani-cli) 5.2.2 (this build reports `5.2.2-x11.7`) with patches on top. the CLI options, episode menus, history and post-episode menu are upstream's, but the patches swap the guts around them: search, episode lists and streams come from [Miruro](https://miruro.cx) (not upstream's sources), AniList only supplies the TUI home's trending catalog (top 50, no API key needed), there's a TUI browse screen when you run it bare, and playback happens in Termux:X11 mpv with touch controls and portrait-first window sizing — that's the part where you scream at the video with your thumbs.
 
 Here's some pros and cons of it ;)
 
@@ -12,6 +12,7 @@ Pros  (˶ˆᗜˆ˵)
 
 - gud
 - one file. actually one file
+- TUI home: type a name to filter the trending list by title, or `/action` to filter by genre, arrow keys to pick
 - tap = pause, double-tap sides = skip, you already know how this works
 - menus in termux, video in x11, nobody has to watch a terminal render anything
 - asks you to open termux:x11 only when it actually needs it, after you pick your episode
@@ -23,12 +24,14 @@ Cons   (,,>﹏<,,)
 
 - no hardware decoding in this build (see below), so it's software decoding all the way down
 - needs the termux:x11 app opened, the script can't install that app for you no matter how much it wants to
-- upstream's `-U` self-update would happily overwrite all the patches, so don't
+- upstream's `-U` self-update downloads the stock upstream file and patches it over this one, wiping every patch here (X11 player, TUI, Miruro). don't
+- genre filtering (`/action`) only works where genres exist — the AniList trending list. Miruro search results carry titles only, so `/genre` matches nothing there
 - vibecoders might press enter at the "open termux:x11" prompt without actually opening termux:x11
 
 What does it do?
 
-- Searches anime and shows the results in fzf, in normal termux
+- Bare `ani-cli` opens the TUI home: AniList's 50 trending series in a boxed fzf list in normal termux, live-filtered as you type — plain text filters by title, a leading `/` filters by genre (see Usage)
+- With a query (or `-c`/`-S`/`-e`) it skips the TUI and searches Miruro directly, results in fzf
 - Picks episodes, remembers where you stopped (`-c` continues)
 - Plays the stream in termux:x11 with mpv, fullscreen, sound on
 - Starts (or finds) the x11 server at playback time, not before you even get to pick anything
@@ -42,6 +45,7 @@ Run the dependency checker/installer:
 ./install.sh
 ```
 it checks for curl, fzf, procps, **mpv-x** (the x11-enabled mpv build — stock termux mpv is built with `-Dx11=disabled` and physically cannot open an x11 window) and termux-x11-nightly, installs whatever is missing via apt (enabling x11-repo first if needed), links `ani-cli` onto your PATH and re-checks everything.
+a few more tools are only needed for specific features and aren't install.sh's problem: `awk` powers the TUI home's live filtering (no awk = no TUI home, it silently falls back to the classic search prompt), `ffmpeg` (and optionally `yt-dlp`) is checked at runtime only for `-d` downloads, and `ani-skip` only for `--skip` — ani-cli checks for those itself when you actually use the flags.
 if everything already exists it installs nothing and just says:
 ```
 you have the required dependencies,you can run the ani-cli ദ്ദി(˵ •̀ ᴗ - ˵ ) ✧
@@ -59,7 +63,7 @@ Requirements
 
 Usage
 
-exactly like desktop ani-cli:
+the options are upstream's (`ani-cli -h` has the full list); the differences from desktop ani-cli are the TUI home below and the Termux:X11 player:
 ```
 ani-cli                  # TUI home: search box on top, trending series list below
 ani-cli frieren          # search directly
@@ -70,7 +74,14 @@ ani-cli -e 5-6 frieren
 ```
 after an episode ends you're back in termux with upstream's next / replay / previous / select / change_quality / quit menu. childhood is returning.
 
-the TUI home (plain `ani-cli`, interactive terminal only): a banner with the current list on top, the `Search anime:` prompt in a boxed fzf menu, and trending series below it — each row shows year, score, episode count and genres, so typing a title *or a genre word* (e.g. `action`) filters the list live. Enter on a title opens the episode menu; Enter on a typed name with no match searches Miruro for it and lists those results; Esc at the episode menu goes back to browsing, Esc at the list quits. Passing a query, `-S`, `-e` or `-c` skips the TUI home and uses the classic flow, as does a non-interactive terminal.
+the TUI home (plain `ani-cli` only — interactive terminal, fzf menu, and no query/`-S`/`-e` given; anything else, or a failed AniList fetch, drops you into the classic flow): a banner naming the current list on top, the `Search anime:` prompt in a boxed fzf menu, and AniList's 50 trending series below it. wide rows show number, title, year, ★score, episode count and genres as slash-tags (`/Action /Drama`); narrow portrait rows drop year/episode count to keep the title and slash-genres visible. typing filters the list live, per keystroke, locally (no requests while you type):
+
+- **type a name** (`frieren`, `one piece`) → filters by **title only**. every word has to match — as a substring, or as a fuzzy subsequence (`nruto` finds Naruto) — exact substring hits list first. genres, years and scores are *not* searched, so `2024` or `comedy` won't match by meta.
+- **type `/` then a genre** (`/action`, `/act`, `/action fantasy`) → filters by **genre only**, every word after the `/` has to appear in the row's genre list. `/` on its own shows everything.
+- **↑/↓** (or Ctrl+P/Ctrl+N) move through the filtered list, wrapping at the ends; **Enter** on a row resolves it to a Miruro id and opens the episode menu (tab multi-selects episodes for a range, as upstream); **Esc** at the episode menu goes back to browsing, **Esc** at the list quits ani-cli.
+- **Enter with no match:** a plain name searches Miruro for that text and browses the results as a new list (banner becomes `Results for: …`; those rows are titles only — no genre/score meta — so name filtering still works there but `/genre` matches nothing). a `/genre` with no match just says so and keeps your text for editing. Enter with nothing typed redraws.
+
+passing a query, `-S`, `-e`, `-c`, `-N`, or a non-fzf menu (`--rofi`/`--dmenu`/`ANI_CLI_MENU=…`) skips the TUI home entirely and uses the classic search prompt/menu flow, as does a non-interactive terminal.
 
 Touch controls — the floating pointer
 
@@ -123,8 +134,9 @@ Things to know
 - the x11 server check happens at playback time, after you've picked your anime and episode. if termux:x11 is already open it just plays. if not, it asks you to open it, you press enter, it starts the server for you.
 - readiness is probed by actually connecting to the display socket. termux:x11's xorg often has NO filesystem socket file (abstract socket only), and naive `[ -S socket ]` checks will confidently tell you x11 is closed while it's right there. this was a real bug. it's fixed. moving on.
 - the touch lua and key bindings are embedded inside the single ani-cli file and written out to `~/.cache/ani-cli-x11/` on each run. delete that folder any time, it regenerates, no drama.
-- upstream's `-U` would overwrite these patches with stock upstream. don't. update by replacing the single file instead.
-- `ANI_CLI_PLAYER=android_mpv` restores upstream's mpv-android app player if you ever want the old behaviour back; `-v` instead selects the VLC app player (`android_vlc` on Android).
+- upstream's `-U` fetches the stock upstream ani-cli from GitHub and patches it over this file — every patch here (X11 player, touch, TUI home, Miruro) goes away. don't. update by replacing the single file with a fresh copy of this build instead.
+- `ANI_CLI_PLAYER=android_mpv` restores upstream's mpv-android app player if you ever want the old behaviour back; `-v` instead selects the VLC app player (`android_vlc` on Android). both hand the video to the app (detached) instead of the foreground Termux:X11 window, so no touch gestures/portrait sizing from this build.
+- env vars that actually do something here: `ANI_CLI_PLAYER` (player override, e.g. `x11_mpv` is the Android default), `ANI_CLI_PLAYER_FLAGS` (extra mpv flags, appended last), `ANI_CLI_MENU`/`ANI_CLI_MENU_FLAGS` (menu program — default `fzf`; `rofi`/`dmenu` skip the TUI home), `ANI_CLI_MODE` (`sub` default, `dub` = `--dub`), `ANI_CLI_QUALITY`, `ANI_CLI_EXACT=1` (exact title match in the classic flow), `ANI_CLI_DOWNLOAD_DIR`/`ANI_CLI_TMP_DIR` (for `-d`), `ANI_CLI_HIST_DIR`, `ANI_CLI_NO_DETACH`, `ANI_CLI_EXIT_AFTER_PLAY`. run `ani-cli -h` for the flag equivalents.
 - keyboard bindings live in the embedded input.conf — see "Keyboard" and "Exiting the anime" above (←/→ skip ∓10s, q/Esc quits the player back to ani-cli's post-episode menu).
 - the video needs the Termux:X11 app open to be *visible*. server running ≠ picture on screen.
 
