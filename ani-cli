@@ -1,6 +1,6 @@
 #!/bin/sh
 
-version_number="5.2.2-x11.7"
+version_number="5.2.2-x11.8"
 
 # UI
 
@@ -156,7 +156,9 @@ tui_format_catalog() {
 # spaces) filters by GENRE only (every space/slash/comma-separated
 # word after it must appear in the row's genre list); anything else
 # filters by TITLE only (every word must be a substring of the title
-# or a fuzzy subsequence of it, so "nruto" finds Naruto). Matching is
+# or, for words of 3+ chars, a fuzzy subsequence of a *single* title
+# word, so "nruto" finds Naruto but scattered letters across a long
+# title do not cobble together a match). Matching is
 # done in awk (one process per keystroke, no network); matches keep
 # their original catalog row number, \037-separated so empty genre /
 # score fields cannot shift columns. This is also the entry point of
@@ -171,14 +173,27 @@ tui_filter_catalog() {
             if (genre_mode) q = substr(q, 2)
             ntok = split(q, toks, "[ \t/,]+")
         }
-        function fuzzy(hay, needle,   i, c, p) {
+        function fuzzy(hay, needle,   i, c, p, rel) {
             p = 1
             for (i = 1; i <= length(needle); i++) {
                 c = substr(needle, i, 1)
-                p = index(substr(hay, p), c)
-                if (p == 0) return 0
+                rel = index(substr(hay, p), c)
+                if (rel == 0) return 0
+                p += rel # advance past the matched char (rel is
+                         # relative to p, not absolute -- losing the
+                         # offset let letters match out of order)
             }
             return 1
+        }
+        # fuzzy match against ONE title word at a time, never across
+        # the whole title: these catalogs are full of very long titles
+        # where any short word (my/hero) is a subsequence *somewhere*,
+        # which made "My Hero Academia" return unrelated long titles
+        function word_fuzzy(hay, needle,   nw, words, i) {
+            nw = split(hay, words, "[^a-z0-9]+")
+            for (i = 1; i <= nw; i++)
+                if (words[i] != "" && fuzzy(words[i], needle)) return 1
+            return 0
         }
         # 0 = no match, 1 = fuzzy-only (titles), 2 = every word is a
         # plain substring: tier 2 rows are listed before tier 1
@@ -189,7 +204,8 @@ tui_filter_catalog() {
                 tok = tolower(toks[i])
                 if (tok == "") continue
                 if (index(hay, tok) > 0) continue
-                if (genre_mode || !fuzzy(hay, tok)) return 0
+                if (genre_mode) return 0
+                if (length(tok) < 3 || !word_fuzzy(hay, tok)) return 0
                 tier = 1
             }
             return tier
