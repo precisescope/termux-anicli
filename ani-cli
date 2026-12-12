@@ -1,6 +1,6 @@
 #!/bin/sh
 
-version_number="5.2.2-x11.8"
+version_number="5.2.2-x11.9"
 
 # UI
 
@@ -59,9 +59,11 @@ nth() {
 # ./ani-cli with no query opens a browse screen: banner + status on top,
 # fzf box below whose prompt is "❯ Search anime: ". Typing filters the
 # loaded catalog live as you type (fzf is --disabled and reloads the
-# list from tui_filter_catalog on every keystroke, via this script's
-# hidden --tui-filter-catalog mode): text without a leading / matches
-# TITLES only, while /action matches GENRES only. Arrow keys (and
+# list from tui_live_filter_catalog on every keystroke, via this
+# script's hidden --tui-live-filter mode): text without a leading /
+# matches TITLES only, while /action matches GENRES only; a plain
+# name that is not in the local catalog is Miruro-searched (debounced)
+# and its results shown in the same list. Arrow keys (and
 # ^P/^N) move in the filtered list. Enter on a match watches it
 # (AniList items are resolved to a Miruro id on selection; Miruro
 # results already carry one). Enter with no match searches Miruro for
@@ -228,6 +230,55 @@ tui_filter_catalog() {
     done 2>/dev/null # fzf may exit on Enter before stdin EOF: silence EPIPE
 }
 
+# Live filter used by the TUI's fzf reload (and for the initial list):
+# $1 = query, $2 = local catalog TSV, $3 = state dir (holds: latest =
+# newest query that asked for a remote check, remote.tsv + remote.query
+# = last Miruro result set fetched and the query it was for).
+#
+# Plain-name queries are filtered locally like tui_filter_catalog --
+# UNLESS the typed phrase is not a substring of any local title, in
+# which case (debounced 0.6s so it does not fire per keystroke, and
+# guarded by `latest` so a stale reload that loses the race falls
+# back to the local result instead of overwriting newer rows) it
+# searches Miruro for the typed text and shows those results in the
+# same list, so accurately typing a show that is not in the trending
+# 50 makes it appear without needing Enter first. /genre queries and
+# queries under 3 chars never go remote. Remote rows are titles-only
+# (Miruro gives no genre/score meta for search results) and numbered
+# within remote.tsv; tui_home tells remote rows from local ones on
+# selection by matching the row title, not by number alone.
+tui_live_filter_catalog() {
+    _lq=$(printf "%s" "$1" | sed 's/^[[:space:]]*//')
+    case "$_lq" in /*|"") tui_filter_catalog "$1" "$2"; return ;; esac
+    [ "${#_lq}" -lt 3 ] && { tui_filter_catalog "$1" "$2"; return; }
+    # exact typed phrase already a local title? local list is instant
+    if awk -v q="$_lq" '
+        BEGIN { FS = "\t"; q = tolower(q); gsub(/[ \t]+/, " ", q); sub(/^ /, "", q); sub(/ $/, "", q) }
+        { t = tolower($2); gsub(/[ \t]+/, " ", t); sub(/^ /, "", t); sub(/ $/, "", t)
+          if (index(t, q) > 0) found = 1 }
+        END { exit(found ? 0 : 1) }' "$2"; then
+        tui_filter_catalog "$1" "$2"; return
+    fi
+    # cache hit for this exact query: show it at once, no debounce/network
+    if [ -s "$3/remote.tsv" ] && [ "$(cat "$3/remote.query" 2>/dev/null)" = "$1" ]; then
+        tui_format_catalog <"$3/remote.tsv"; return
+    fi
+    printf "%s" "$1" >"$3/latest" 2>/dev/null
+    sleep 0.6 2>/dev/null
+    [ "$(cat "$3/latest" 2>/dev/null)" = "$1" ] || { tui_filter_catalog "$1" "$2"; return; }
+    _res=$(miruro_search "$(printf "%s" "$_lq" | sed 's/ /+/g; s/|/ /g')" 2>/dev/null) || _res=""
+    [ "$(cat "$3/latest" 2>/dev/null)" = "$1" ] || { tui_filter_catalog "$1" "$2"; return; }
+    if [ -n "$_res" ]; then
+        printf "%s\n" "$_res" | while IFS="$(printf '\t')" read -r _fid _ftitle; do
+            printf "%s\t%s\t\t\t\t\n" "$_fid" "$_ftitle"
+        done >"$3/remote.tsv.tmp" && mv "$3/remote.tsv.tmp" "$3/remote.tsv"
+        printf "%s" "$1" >"$3/remote.query"
+        tui_format_catalog <"$3/remote.tsv"
+    else
+        tui_filter_catalog "$1" "$2"
+    fi
+}
+
 # AniList id + title -> Miruro anime_id (matching anilist external id,
 # falling back to the first Miruro hit for the title)
 tui_resolve_miruro() {
@@ -249,18 +300,21 @@ tui_home() {
     [ -n "$_catalog" ] || return 2
 
     # fzf's change:reload re-runs this script (hidden
-    # --tui-filter-catalog mode) to re-filter the catalog on every
-    # keystroke, so it needs a stable path to ourselves and to the
-    # current catalog on disk. Both are quoted for the reload shell.
+    # --tui-live-filter mode) to re-filter the catalog on every
+    # keystroke, so it needs a stable path to ourselves, to the
+    # current catalog on disk, and to the live-search state dir.
+    # All are quoted for the reload shell.
     _tui_self="$0"
     case "$_tui_self" in
         */*) ;; # absolute or relative path: fzf children keep our cwd
         *) [ -f "$_tui_self" ] && _tui_self="./$_tui_self" ;;
     esac
     _tui_file="$(mktemp "${TMPDIR:-${PREFIX:-/data/data/com.termux/files/usr}/tmp}/ani-cli-x11-catalog.XXXXXX")" || return 2
+    _tui_state="$(mktemp -d "${TMPDIR:-${PREFIX:-/data/data/com.termux/files/usr}/tmp}/ani-cli-x11-live.XXXXXX")" || { rm -f "$_tui_file"; _tui_file=""; return 2; }
     _tui_self_q=$(printf "%s" "$_tui_self" | sed "s/'/'\\\\''/g")
     _tui_file_q=$(printf "%s" "$_tui_file" | sed "s/'/'\\\\''/g")
-    _tui_reload="$_tui_self_q --tui-filter-catalog {q} '$_tui_file_q'"
+    _tui_state_q=$(printf "%s" "$_tui_state" | sed "s/'/'\\\\''/g")
+    _tui_reload="$_tui_self_q --tui-live-filter {q} '$_tui_file_q' '$_tui_state_q'"
 
     while :; do
         _cols=$(_tui_cols)
@@ -279,7 +333,7 @@ tui_home() {
         # tui_filter_catalog with the live query ({q}) instead, which
         # is what makes /... mean genre and bare text mean title.
         # Arrow keys still move through the (re)filtered list.
-        _result=$(tui_filter_catalog "$_tui_query" "$_tui_file" | fzf \
+        _result=$(tui_live_filter_catalog "$_tui_query" "$_tui_file" "$_tui_state" | fzf \
             --disabled \
             --print-query --query="$_tui_query" \
             --bind="change:reload:$_tui_reload" \
@@ -294,7 +348,7 @@ tui_home() {
             --color="prompt:bold:36,pointer:bold:36,marker:bold:33,header:dim:37,info:dim:37" \
             $menu_extra_flags)
         _status=$?
-        [ "$_status" -eq 130 ] && { rm -f "$_tui_file"; _tui_file=""; return 1; }
+        [ "$_status" -eq 130 ] && { rm -f "$_tui_file"; rm -rf "$_tui_state"; _tui_file=""; _tui_state=""; return 1; }
         _tui_query=$(printf "%s\n" "$_result" | sed -n '1p')
         _tui_sel=$(printf "%s\n" "$_result" | sed -n '2p')
 
@@ -305,9 +359,22 @@ tui_home() {
             # tui_filter_catalog), so map back the same way
             _entry=$(awk -v n="$_n" -F'\t' '$2 != "" { c++; if (c == n) print }' "$_tui_file")
             [ -n "$_entry" ] || continue
+            _sel_remote=""
+            if [ -s "$_tui_state/remote.tsv" ]; then
+                # live-remote rows are numbered within remote.tsv, so a
+                # number alone cannot tell local from remote rows: trust
+                # the row only if its title matches the picked line
+                _rentry=$(awk -v n="$_n" -F'\t' '$2 != "" { c++; if (c == n) print }' "$_tui_state/remote.tsv")
+                if [ -n "$_rentry" ]; then
+                    _rtitle=$(printf "%s" "$_rentry" | cut -f 2)
+                    case "$_tui_sel" in "$_n $_rtitle"*) _entry="$_rentry"; _sel_remote=1 ;; esac
+                fi
+            fi
             _key=$(printf "%s" "$_entry" | cut -f 1)
             _title=$(printf "%s" "$_entry" | cut -f 2)
-            if [ "$_tui_mode" = "anilist" ]; then
+            if [ -n "$_sel_remote" ]; then
+                anime_id="$_key" # remote rows already carry a Miruro id
+            elif [ "$_tui_mode" = "anilist" ]; then
                 anime_id=$(tui_resolve_miruro "$_key" "$_title") || {
                     info "Could not find $_title on Miruro, pick another."
                     continue
@@ -316,8 +383,8 @@ tui_home() {
                 anime_id="$_key"
             fi
             anime_title="$_title"
-            ep_list="$(miruro_episodes "$anime_id")" || { rm -f "$_tui_file"; _tui_file=""; exit 1; }
-            ep_no=$(printf "%s" "$ep_list" | nth "Select episode: " "$menu_multi_flag") && { rm -f "$_tui_file"; _tui_file=""; return 0; }
+            ep_list="$(miruro_episodes "$anime_id")" || { rm -f "$_tui_file"; rm -rf "$_tui_state"; _tui_file=""; _tui_state=""; exit 1; }
+            ep_no=$(printf "%s" "$ep_list" | nth "Select episode: " "$menu_multi_flag") && { rm -f "$_tui_file"; rm -rf "$_tui_state"; _tui_file=""; _tui_state=""; return 0; }
             ep_no=""
             continue
         fi
@@ -461,6 +528,7 @@ dep_ch_failover() {
 
 cleanup() {
     [ -n "${_tui_file:-}" ] && rm -f "$_tui_file"
+    [ -n "${_tui_state:-}" ] && rm -rf "$_tui_state"
     [ "$player_function" = "android_mpv" ] && : >"/storage/emulated/0/mpv/mpv.config.mp4" 2>/dev/null
     tput sgr0               # clears colors
     rm -f "${histfile}.new" # remove temp logfile
@@ -933,13 +1001,26 @@ play() {
     [ "$player_function" != "debug" ] && [ "$player_function" != "download" ] && tput rc && tput ed
 }
 
-# Hidden TUI helper: fzf's change:reload in tui_home re-invokes this
-# script on every keystroke to re-filter the catalog file ($2) by the
-# live query ($1: /genre = by genre, bare text = by title). Handled
-# here, before MAIN setup, so a reload never probes players/deps.
+# Hidden TUI helpers: fzf's change:reload in tui_home re-invokes this
+# script on every keystroke to re-filter by the live query ($1:
+# /genre = by genre, bare text = by title). --tui-live-filter ($2 =
+# local catalog, $3 = state dir) additionally Miruro-searches,
+# debounced, when a plain typed name is not in the local catalog.
+# Handled here, before MAIN setup, so a reload never probes
+# players/deps.
 if [ "$1" = "--tui-filter-catalog" ]; then
     shift
     tui_filter_catalog "$1" "$2"
+    exit 0
+fi
+if [ "$1" = "--tui-live-filter" ]; then
+    shift
+    # miruro_search needs the globals MAIN normally sets up; this
+    # subprocess skipped MAIN, so provide the same defaults here
+    miruro_base="https://miruro.cx"
+    agent="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"
+    curl_exe="$(dep_ch_failover "curl_firefox135,curl_chrome136,curl_chrome116,curl_ff117,curl" || printf "curl")"
+    tui_live_filter_catalog "$1" "$2" "$3"
     exit 0
 fi
 
