@@ -12,7 +12,7 @@ Pros  (˶ˆᗜˆ˵)
 
 - gud
 - one file. actually one file
-- TUI home: type a name to filter the trending list by title, or `/action` to filter by genre, arrow keys to pick
+- TUI home: type a name to filter by title, `/action` to filter by genre — and a name that isn't trending yet (e.g. `my hero academia`) gets live Miruro-searched and shown too, arrow keys to pick
 - tap = pause, double-tap sides = skip, you already know how this works
 - menus in termux, video in x11, nobody has to watch a terminal render anything
 - asks you to open termux:x11 only when it actually needs it, after you pick your episode
@@ -30,7 +30,7 @@ Cons   (,,>﹏<,,)
 
 What does it do?
 
-- Bare `ani-cli` opens the TUI home: AniList's 50 trending series in a boxed fzf list in normal termux, live-filtered as you type — plain text filters by title, a leading `/` filters by genre (see Usage)
+- Bare `ani-cli` opens the TUI home: AniList's 50 trending series in a boxed fzf list in normal termux, live-filtered as you type — plain text filters by title, a leading `/` filters by genre, and a plain name missing from that list is Miruro-searched (debounced) and shown in the same list (see Usage)
 - With a query (or `-c`/`-S`/`-e`) it skips the TUI and searches Miruro directly, results in fzf
 - Picks episodes, remembers where you stopped (`-c` continues)
 - Plays the stream in termux:x11 with mpv, fullscreen, sound on
@@ -74,13 +74,13 @@ ani-cli -e 5-6 frieren
 ```
 after an episode ends you're back in termux with upstream's next / replay / previous / select / change_quality / quit menu. childhood is returning.
 
-the TUI home (plain `ani-cli` only — interactive terminal, fzf menu, and no query/`-S`/`-e` given; anything else, or a failed AniList fetch, drops you into the classic flow): a banner naming the current list on top, the `Search anime:` prompt in a boxed fzf menu, and AniList's 50 trending series below it. wide rows show number, title, year, ★score, episode count and genres as slash-tags (`/Action /Drama`); narrow portrait rows drop year/episode count to keep the title and slash-genres visible. typing filters the list live, per keystroke, locally (no requests while you type):
+the TUI home (plain `ani-cli` only — interactive terminal, fzf menu, and no query/`-S`/`-e` given; anything else, or a failed AniList fetch, drops you into the classic flow): a banner naming the current list on top, the `Search anime:` prompt in a boxed fzf menu, and AniList's 50 trending series below it. wide rows show number, title, year, ★score, episode count and genres as slash-tags (`/Action /Drama`); narrow portrait rows drop year/episode count to keep the title and slash-genres visible. typing filters the loaded list live, per keystroke, locally — with one exception: a plain name that isn't in the loaded list is Miruro-searched after a short pause (third bullet):
 
 - **type a name** (`frieren`, `one piece`) → filters by **title only**. every word has to match — as a substring, or (3+ chars) as a fuzzy subsequence of a single title word (`nruto` finds Naruto; scattered letters across a long title don't count) — exact substring hits list first. genres, years and scores are *not* searched, so `2024` or `comedy` won't match by meta.
 - **type `/` then a genre** (`/action`, `/act`, `/action fantasy`) → filters by **genre only**, every word after the `/` has to appear in the row's genre list. `/` on its own shows everything.
-- **type a name that isn't in the trending list** (`my hero academia`) → after a short pause (debounced 0.6s, so it's not a request per keystroke) it searches Miruro for exactly what you typed and shows those results in the same list (titles only) for ↑/↓ + Enter — no need to press Enter first. only kicks in when the exact phrase isn't already a trending title, and `/genre` never goes remote.
-- **↑/↓** (or Ctrl+P/Ctrl+N) move through the filtered list, wrapping at the ends; **Enter** on a row resolves it to a Miruro id and opens the episode menu (tab multi-selects episodes for a range, as upstream); **Esc** at the episode menu goes back to browsing, **Esc** at the list quits ani-cli.
-- **Enter with no match:** a plain name searches Miruro for that text and browses the results as a new list (banner becomes `Results for: …`; those rows are titles only — no genre/score meta — so name filtering still works there but `/genre` matches nothing). a `/genre` with no match just says so and keeps your text for editing. Enter with nothing typed redraws.
+- **type a name that isn't in the loaded list** (`my hero academia`, 3+ characters) → after a short pause (debounced 0.6s, so it's not a request per keystroke; results show a second or so later depending on your network) it searches Miruro for exactly what you typed and shows those results in the same list (titles only) for ↑/↓ + Enter — no need to press Enter first. only kicks in when the exact typed phrase isn't already part of a title in the loaded list (trending titles stay instant and local), and `/genre` never goes remote.
+- **↑/↓** (or Ctrl+P/Ctrl+N) move through the filtered list, wrapping at the ends; **Enter** on a row opens the episode menu (AniList rows are first resolved to a Miruro id; live-search rows already carry one) (tab multi-selects episodes for a range, as upstream); **Esc** at the episode menu goes back to browsing, **Esc** at the list quits ani-cli.
+- **Enter with no match currently shown** (e.g. you hit Enter before the pause above elapsed): a plain name searches Miruro for that text and browses the results as a new list (banner becomes `Results for: …`; those rows are titles only — no genre/score meta — so further typing filters them by title, live-searches names not among them, and `/genre` matches nothing there). if Miruro still finds nothing it just says so and keeps your text. a `/genre` with no match likewise just says so and keeps your text for editing. Enter with nothing typed redraws.
 
 passing a query, `-S`, `-e`, `-c`, `-N`, or a non-fzf menu (`--rofi`/`--dmenu`/`ANI_CLI_MENU=…`) skips the TUI home entirely and uses the classic search prompt/menu flow, as does a non-interactive terminal.
 
@@ -96,7 +96,7 @@ fine print, all from the embedded `gestures.lua`: a tap has to start and end nea
 
 Keyboard — recommended for skipping
 
-if you have a keyboard attached, **use ← / → for skipping: ← jumps back 10 seconds and → jumps forward 10 seconds per press** — mash → to skip an intro fast, ← to rewatch a moment. it's the same ±10s as the double-tap sides, smaller taps, no pointer gymnastics. the rest of the embedded `input.conf`, for completeness: space/p = pause, ↑/↓ = volume ±5, m = mute, f = fullscreen, `[`/`]` = speed ∓0.1 (0 or Backspace resets speed to 1), mouse wheel = volume.
+if you have a keyboard attached, **use ← / → for skipping: ← jumps back 10 seconds and → jumps forward 10 seconds per press** — mash → to skip an intro fast, ← to rewatch a moment. it's the same ±10s as the double-tap sides, smaller taps, no pointer gymnastics. the rest of the embedded `input.conf`, for completeness: space/p = pause, ↑/↓ = volume ±5, m = mute, f = fullscreen, `[`/`]` = speed ∓0.1 (0 or Backspace resets speed to 1), Shift+←/→ = same ±10s, mouse wheel = volume ±2.
 
 Exiting the anime
 
@@ -132,12 +132,12 @@ Performance things to know
 
 Things to know
 
-- the x11 server check happens at playback time, after you've picked your anime and episode. if termux:x11 is already open it just plays. if not, it asks you to open it, you press enter, it starts the server for you.
+- the x11 server check happens at playback time, after you've picked your anime and episode. if termux:x11 is already open it just plays. if not, it asks you to open it, you press enter, it starts the server for you (up to 5 tries, then it gives up and tells you to open the app and run ani-cli again).
 - readiness is probed by actually connecting to the display socket. termux:x11's xorg often has NO filesystem socket file (abstract socket only), and naive `[ -S socket ]` checks will confidently tell you x11 is closed while it's right there. this was a real bug. it's fixed. moving on.
-- the touch lua and key bindings are embedded inside the single ani-cli file and written out to `~/.cache/ani-cli-x11/` on each run. delete that folder any time, it regenerates, no drama.
+- the touch lua and key bindings are embedded inside the single ani-cli file and written out to `${XDG_CACHE_HOME:-~/.cache}/ani-cli-x11/` on each run. delete that folder any time, it regenerates, no drama.
 - upstream's `-U` fetches the stock upstream ani-cli from GitHub and patches it over this file — every patch here (X11 player, touch, TUI home, Miruro) goes away. don't. update by replacing the single file with a fresh copy of this build instead.
 - `ANI_CLI_PLAYER=android_mpv` restores upstream's mpv-android app player if you ever want the old behaviour back; `-v` instead selects the VLC app player (`android_vlc` on Android). both hand the video to the app (detached) instead of the foreground Termux:X11 window, so no touch gestures/portrait sizing from this build.
-- env vars that actually do something here: `ANI_CLI_PLAYER` (player override, e.g. `x11_mpv` is the Android default), `ANI_CLI_PLAYER_FLAGS` (extra mpv flags, appended last), `ANI_CLI_MENU`/`ANI_CLI_MENU_FLAGS` (menu program — default `fzf`; `rofi`/`dmenu` skip the TUI home), `ANI_CLI_MODE` (`sub` default, `dub` = `--dub`), `ANI_CLI_QUALITY`, `ANI_CLI_EXACT=1` (exact title match in the classic flow), `ANI_CLI_DOWNLOAD_DIR`/`ANI_CLI_TMP_DIR` (for `-d`), `ANI_CLI_HIST_DIR`, `ANI_CLI_NO_DETACH`, `ANI_CLI_EXIT_AFTER_PLAY`. run `ani-cli -h` for the flag equivalents.
+- env vars that actually do something here: `ANI_CLI_PLAYER` (player override, e.g. `x11_mpv` is the Android default), `ANI_CLI_PLAYER_FLAGS` (extra mpv flags, appended last), `ANI_CLI_MENU`/`ANI_CLI_MENU_FLAGS` (menu program — default `fzf`; `rofi`/`dmenu` skip the TUI home), `ANI_CLI_MODE` (`sub` default, `dub` = `--dub`), `ANI_CLI_QUALITY`, `ANI_CLI_EXACT=1` (exact title match in the classic flow), `ANI_CLI_DOWNLOAD_DIR`/`ANI_CLI_TMP_DIR` (for `-d`), `ANI_CLI_HIST_DIR`, `ANI_CLI_NO_DETACH`, `ANI_CLI_EXIT_AFTER_PLAY`, `ANI_CLI_DEFAULT_SOURCE` (`search`/`history`/`nextep` — sets the no-flags source). run `ani-cli -h` for the flag equivalents.
 - keyboard bindings live in the embedded input.conf — see "Keyboard" and "Exiting the anime" above (←/→ skip ∓10s, q/Esc quits the player back to ani-cli's post-episode menu).
 - the video needs the Termux:X11 app open to be *visible*. server running ≠ picture on screen.
 
